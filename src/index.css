@@ -1,0 +1,85 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg: #07070D;
+  --color-text: #F2F2FA;
+  --color-muted: #9A9AB5;
+  --color-cyan: #00F0FF;
+  --color-magenta: #FF3DCB;
+  --color-success: #3DDC97;
+  --color-warning: #FFB020;
+  --color-error: #FF6B7A;
+  --color-card: rgb(255 255 255 / 4%);
+  --color-border: rgb(255 255 255 / 9%);
+  --font-sans: "Space Grotesk", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", system-ui, sans-serif;
+  --radius-card: 20px;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    margin: 0;
+    padding: 0;
+  }
+}
+
+.pf-gradient-text {
+  background-image: linear-gradient(90deg, #F2F2FA 0%, #00F0FF 60%, #FF3DCB 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.pf-brand-mark {
+  background-image: linear-gradient(135deg, #00F0FF 0%, #FF3DCB 100%);
+}
+
+.pf-glow-cyan {
+  background-image: radial-gradient(circle farthest-corner at 50% 50%, #00F0FF29 0%, #00F0FF00 70%);
+}
+
+.pf-glow-magenta {
+  background-image: radial-gradient(circle farthest-corner at 50% 50%, #FF3DCB24 0%, #FF3DCB00 70%);
+}
+
+.pf-btn-cyan {
+  background-color: #00F0FF;
+  color: #07070D;
+  box-shadow: 0 0 28px #00F0FF73;
+  transition: transform 150ms ease, box-shadow 150ms ease, filter 150ms ease;
+}
+
+.pf-btn-cyan:hover {
+  filter: brightness(1.06);
+  box-shadow: 0 0 34px #00F0FF99;
+}
+
+.pf-btn-cyan:active {
+  transform: translateY(1px);
+}
+
+/* Custom subtle scrollbars for code & chat panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
