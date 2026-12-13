@@ -63,30 +63,10 @@ export function ProblemEditorView({
     error?: string;
   } | null>(null);
 
+  // Notify parent when failedRuns reaches unlock threshold without calling setState during render/updater
   useEffect(() => {
-    setCode(savedCode ?? problem.starterCode);
-    setCaseResults(
-      problem.testCases.map((tc) => ({
-        id: tc.id,
-        status: tc.initialStatus ?? 'idle',
-        actualDisplay: tc.initialStatus === 'pass' ? tc.expectedDisplay : '—',
-        logs: [],
-        runtimeMs: 0,
-      })),
-    );
-    setSelectedCaseId(null);
-    setCompileError(null);
-    setOpenedHints([true, true]);
-    setPseudocodeRevealed(false);
-    setFailedRuns(0);
-    setSolutionLoaded(false);
-    setSubmitBanner(null);
-    setCustomMode(false);
-    setCustomArgsRaw(
-      problem.testCases[0]?.args.map((a) => JSON.stringify(a)).join(', ') ?? '',
-    );
-    setCustomResult(null);
-  }, [problem.id, problem.starterCode, problem.testCases, savedCode]);
+    onFailedRunCountChange(failedRuns);
+  }, [failedRuns, onFailedRunCountChange]);
 
   const updateCode = (next: string) => {
     setCode(next);
@@ -105,10 +85,11 @@ export function ProblemEditorView({
   const lineNumbers = lines.map((_, idx) => idx + 1).join('\n');
 
   const handleToggleHint = (idx: number) => {
+    const wasOpen = openedHints[idx] ?? false;
+    if (!wasOpen) onHintUsed();
     setOpenedHints((prev) => {
       const next = [...prev];
-      if (!next[idx]) onHintUsed();
-      next[idx] = !next[idx];
+      next[idx] = !wasOpen;
       return next;
     });
   };
@@ -145,11 +126,7 @@ export function ProblemEditorView({
     setCompileError(outcome.compileError ?? null);
 
     if (!outcome.allPassed) {
-      setFailedRuns((prev) => {
-        const nextFailed = prev + 1;
-        onFailedRunCountChange(nextFailed);
-        return nextFailed;
-      });
+      setFailedRuns((prev) => prev + 1);
       const firstFail = outcome.results.find((r) => r.status === 'fail');
       if (firstFail) setSelectedCaseId(firstFail.id);
     } else {
@@ -160,7 +137,6 @@ export function ProblemEditorView({
     code,
     customArgsRaw,
     customMode,
-    onFailedRunCountChange,
     problem.compareMode,
     problem.fnName,
     problem.testCases,
@@ -187,18 +163,13 @@ export function ProblemEditorView({
           : `Accepted! +${problem.xpReward} XP earned.`,
       );
     } else {
-      setFailedRuns((prev) => {
-        const nextFailed = prev + 1;
-        onFailedRunCountChange(nextFailed);
-        return nextFailed;
-      });
+      setFailedRuns((prev) => prev + 1);
       const firstFail = outcome.results.find((r) => r.status === 'fail');
       if (firstFail) setSelectedCaseId(firstFail.id);
       setSubmitBanner('Some test cases failed. Check the failing case below.');
     }
   }, [
     code,
-    onFailedRunCountChange,
     onProblemSolved,
     problem.compareMode,
     problem.fnName,
@@ -250,8 +221,8 @@ export function ProblemEditorView({
   return (
     <div className="relative z-10 flex min-h-0 w-full flex-1 flex-col gap-5">
       {/* Top Bar */}
-      <header className="flex h-10 w-full shrink-0 items-center justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-[14px]">
+      <header className="flex min-h-10 w-full shrink-0 flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 items-center gap-[14px]">
           <button
             type="button"
             onClick={onBackToMap}

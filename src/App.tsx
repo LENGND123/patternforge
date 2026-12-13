@@ -374,6 +374,7 @@ export function App() {
 
         {view === 'editor' && (
           <ProblemEditorView
+            key={activeProblem.id}
             problem={activeProblem}
             savedCode={codeByProblemId[activeProblem.id]}
             hasNextProblem={nextProblemCandidate !== null}

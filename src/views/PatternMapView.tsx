@@ -412,7 +412,7 @@ export function PatternMapView({
 
           <div
             ref={chatScrollRef}
-            className="flex max-h-[200px] flex-col gap-3 overflow-y-auto pr-1"
+            className="flex max-h-[190px] flex-col gap-3 overflow-y-auto pr-1"
           >
             {chatMessages.map((msg) =>
               msg.sender === 'user' ? (
@@ -448,7 +448,7 @@ export function PatternMapView({
             </button>
 
             {showPseudocode && (
-              <pre className="overflow-x-auto rounded-[12px] border border-[#FFFFFF17] bg-[#0A0A12] p-3 font-mono text-[11px] leading-4 text-[#F2F2FA]">
+              <pre className="max-h-[140px] overflow-auto whitespace-pre-wrap break-words rounded-[12px] border border-[#FFFFFF17] bg-[#0A0A12] p-3 font-mono text-[11px] leading-4 text-[#F2F2FA]">
                 {activePattern.templateCode}
               </pre>
             )}

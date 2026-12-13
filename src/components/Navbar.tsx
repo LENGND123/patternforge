@@ -30,11 +30,11 @@ export function Navbar({
   const xpRemaining = Math.max(0, nextLevelXp - xp);
 
   return (
-    <header className="relative z-20 flex h-12 w-full shrink-0 items-center justify-between gap-4">
+    <header className="relative z-20 flex min-h-12 w-full shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-3">
       <button
         type="button"
         onClick={() => onSelectTab('map')}
-        className="flex cursor-pointer items-center gap-[10px] text-left transition-opacity hover:opacity-90"
+        className="order-1 flex cursor-pointer items-center gap-[10px] text-left transition-opacity hover:opacity-90"
       >
         <div className="pf-brand-mark h-7 w-7 shrink-0 rounded-[8px]" />
         <span className="font-sans text-[20px] font-bold leading-6 text-[#F2F2FA]">
@@ -44,7 +44,7 @@ export function Navbar({
 
       <nav
         aria-label="Primary"
-        className="flex items-center gap-1 rounded-full border border-[#FFFFFF17] bg-[#FFFFFF0A] p-1"
+        className="order-3 flex w-full items-center justify-center gap-1 rounded-full border border-[#FFFFFF17] bg-[#FFFFFF0A] p-1 lg:order-2 lg:w-auto"
       >
         {NAV_ITEMS.map((item) => {
           const isActive = item.id === activeTab;
@@ -53,7 +53,7 @@ export function Navbar({
               key={item.id}
               type="button"
               onClick={() => onSelectTab(item.id)}
-              className={`cursor-pointer rounded-full px-[18px] py-2 font-sans text-[14px] leading-[18px] transition-colors ${
+              className={`cursor-pointer rounded-full px-3.5 py-2 font-sans text-[14px] leading-[18px] transition-colors sm:px-[18px] ${
                 isActive
                   ? 'bg-[#00F0FF24] font-semibold text-[#00F0FF]'
                   : 'font-medium text-[#9A9AB5] hover:text-[#F2F2FA]'
@@ -65,7 +65,7 @@ export function Navbar({
         })}
       </nav>
 
-      <div className="relative flex shrink-0 items-center gap-[10px]">
+      <div className="relative order-2 flex shrink-0 items-center gap-[10px] lg:order-3">
         <div className="shrink-0 whitespace-nowrap rounded-full border border-[#FFB02066] px-[14px] py-2">
           <span className="font-mono text-[13px] font-semibold leading-4 text-[#FFB020]">
             {streakDays} day streak
