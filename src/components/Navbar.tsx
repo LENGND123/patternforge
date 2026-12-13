@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { NavTab } from '../types';
 
 interface NavbarProps {
@@ -6,6 +7,7 @@ interface NavbarProps {
   streakDays: number;
   level: number;
   xp: number;
+  onResetProgress: () => void;
 }
 
 const NAV_ITEMS: { id: NavTab; label: string }[] = [
@@ -15,9 +17,20 @@ const NAV_ITEMS: { id: NavTab; label: string }[] = [
   { id: 'leaderboard', label: 'Leaderboard' },
 ];
 
-export function Navbar({ activeTab, onSelectTab, streakDays, level, xp }: NavbarProps) {
+export function Navbar({
+  activeTab,
+  onSelectTab,
+  streakDays,
+  level,
+  xp,
+  onResetProgress,
+}: NavbarProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const nextLevelXp = (level + 1) * 350;
+  const xpRemaining = Math.max(0, nextLevelXp - xp);
+
   return (
-    <header className="relative z-10 flex h-12 w-full shrink-0 items-center justify-between">
+    <header className="relative z-20 flex h-12 w-full shrink-0 items-center justify-between gap-4">
       <button
         type="button"
         onClick={() => onSelectTab('map')}
@@ -52,17 +65,46 @@ export function Navbar({ activeTab, onSelectTab, streakDays, level, xp }: Navbar
         })}
       </nav>
 
-      <div className="flex shrink-0 items-center gap-[10px]">
+      <div className="relative flex shrink-0 items-center gap-[10px]">
         <div className="shrink-0 whitespace-nowrap rounded-full border border-[#FFB02066] px-[14px] py-2">
           <span className="font-mono text-[13px] font-semibold leading-4 text-[#FFB020]">
             {streakDays} day streak
           </span>
         </div>
-        <div className="shrink-0 whitespace-nowrap rounded-full border border-[#00F0FF66] px-[14px] py-2">
+        <button
+          type="button"
+          onClick={() => setMenuOpen((prev) => !prev)}
+          title="View level progress"
+          className="shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-[#00F0FF66] px-[14px] py-2 transition-colors hover:bg-[#00F0FF14]"
+        >
           <span className="font-mono text-[13px] font-semibold leading-4 text-[#00F0FF]">
             Lv {level} · {xp.toLocaleString('en-US')} XP
           </span>
-        </div>
+        </button>
+
+        {menuOpen && (
+          <div className="absolute right-0 top-12 z-30 flex w-60 flex-col gap-2.5 rounded-[16px] border border-[#FFFFFF17] bg-[#0D0D16] p-4 shadow-2xl">
+            <div className="flex items-center justify-between font-mono text-[11px] text-[#9A9AB5]">
+              <span>NAWAZISH · LV {level}</span>
+              <span className="text-[#00F0FF]">{xp.toLocaleString('en-US')} XP</span>
+            </div>
+            <div className="text-[12px] leading-4 text-[#9A9AB5]">
+              {xpRemaining > 0
+                ? `${xpRemaining} XP to reach Level ${level + 1}.`
+                : 'Ready for next level!'}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setMenuOpen(false);
+                onResetProgress();
+              }}
+              className="mt-1 cursor-pointer rounded-[10px] border border-[#FF6B7A66] px-3 py-1.5 font-mono text-[11px] text-[#FF6B7A] transition-colors hover:bg-[#FF6B7A14]"
+            >
+              Reset progress
+            </button>
+          </div>
+        )}
       </div>
     </header>
   );

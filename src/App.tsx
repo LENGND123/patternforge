@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Navbar } from './components/Navbar';
 import {
   INITIAL_CHAT_MESSAGES,
@@ -11,6 +11,41 @@ import { PatternMapView } from './views/PatternMapView';
 import { PatternPageView } from './views/PatternPageView';
 import { PracticeView } from './views/PracticeView';
 import { ProblemEditorView } from './views/ProblemEditorView';
+
+const STORAGE_KEY = 'patternforge_state_v1';
+const BASELINE_SOLVED_COUNT = 42;
+const INITIAL_SOLVED_IDS = PROBLEMS.filter((p) => p.status === 'solved').map((p) => p.id);
+
+interface PersistedState {
+  solvedIds: string[];
+  codeByProblemId: Record<string, string>;
+  xp: number;
+  totalHintsUsed: number;
+  fullSolutionUnlocked: boolean;
+  chatMessages: ChatMessage[];
+}
+
+function loadPersistedState(): PersistedState | null {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedState>;
+    if (!Array.isArray(parsed.solvedIds)) return null;
+    return {
+      solvedIds: parsed.solvedIds,
+      codeByProblemId: parsed.codeByProblemId ?? {},
+      xp: typeof parsed.xp === 'number' ? parsed.xp : 1240,
+      totalHintsUsed: typeof parsed.totalHintsUsed === 'number' ? parsed.totalHintsUsed : 11,
+      fullSolutionUnlocked: Boolean(parsed.fullSolutionUnlocked),
+      chatMessages:
+        Array.isArray(parsed.chatMessages) && parsed.chatMessages.length > 0
+          ? parsed.chatMessages
+          : INITIAL_CHAT_MESSAGES,
+    };
+  } catch {
+    return null;
+  }
+}
 
 function buildTutorReply(query: string, patternName: string): string {
   const q = query.toLowerCase();
@@ -29,21 +64,127 @@ function buildTutorReply(query: string, patternName: string): string {
   return `${patternName} ke liye invariant clear rakho: right expand karega, aur condition tootne par left tab tak shrink karega jab tak window valid ho.`;
 }
 
+function derivePatterns(basePatterns: PatternNode[], problems: Problem[]): PatternNode[] {
+  // First compute raw solved/total per pattern from live problems list
+  const statsByPattern = new Map<string, { solved: number; total: number }>();
+  for (const pat of basePatterns) {
+    const list = problems.filter((p) => p.patternId === pat.id);
+    if (list.length > 0) {
+      statsByPattern.set(pat.id, {
+        solved: list.filter((p) => p.status === 'solved').length,
+        total: list.length,
+      });
+    } else {
+      statsByPattern.set(pat.id, {
+        solved: pat.solvedCount,
+        total: pat.totalProblems,
+      });
+    }
+  }
+
+  // Two-pass unlock resolution so newly completed patterns unlock downstream nodes
+  const statusMap = new Map<string, PatternNode['status']>();
+  for (const pat of basePatterns) {
+    const stats = statsByPattern.get(pat.id)!;
+    if (stats.total > 0 && stats.solved >= stats.total) {
+      statusMap.set(pat.id, 'done');
+    } else if (pat.status !== 'locked') {
+      statusMap.set(pat.id, pat.status);
+    } else {
+      statusMap.set(pat.id, 'locked');
+    }
+  }
+
+  for (const pat of basePatterns) {
+    if (statusMap.get(pat.id) === 'locked' && pat.prerequisites.length > 0) {
+      const prereqsDone = pat.prerequisites.every((req) => statusMap.get(req) === 'done');
+      if (prereqsDone) {
+        statusMap.set(pat.id, 'in_progress');
+      }
+    }
+  }
+
+  return basePatterns.map((pat) => {
+    const stats = statsByPattern.get(pat.id)!;
+    return {
+      ...pat,
+      solvedCount: stats.solved,
+      totalProblems: stats.total,
+      status: statusMap.get(pat.id) ?? pat.status,
+    };
+  });
+}
+
 export function App() {
+  const saved = useMemo(() => loadPersistedState(), []);
+
   const [view, setView] = useState<ViewMode>('map');
   const [selectedPatternId, setSelectedPatternId] = useState<string>('sliding-window');
   const [activeProblemId, setActiveProblemId] = useState<string>(
     'longest-substring-without-repeating',
   );
-  const [problems, setProblems] = useState<Problem[]>(PROBLEMS);
-  const [patterns, setPatterns] = useState<PatternNode[]>(PATTERN_NODES);
+  const [solvedIds, setSolvedIds] = useState<string[]>(
+    () => saved?.solvedIds ?? INITIAL_SOLVED_IDS,
+  );
+  const [codeByProblemId, setCodeByProblemId] = useState<Record<string, string>>(
+    () => saved?.codeByProblemId ?? {},
+  );
   const [streakDays] = useState<number>(7);
-  const [xp, setXp] = useState<number>(1240);
-  const [totalSolved, setTotalSolved] = useState<number>(42);
-  const [totalHintsUsed, setTotalHintsUsed] = useState<number>(11);
-  const [fullSolutionUnlocked, setFullSolutionUnlocked] = useState<boolean>(false);
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(INITIAL_CHAT_MESSAGES);
+  const [xp, setXp] = useState<number>(() => saved?.xp ?? 1240);
+  const [totalHintsUsed, setTotalHintsUsed] = useState<number>(
+    () => saved?.totalHintsUsed ?? 11,
+  );
+  const [extraHintsByPattern, setExtraHintsByPattern] = useState<Record<string, number>>({});
+  const [fullSolutionUnlocked, setFullSolutionUnlocked] = useState<boolean>(
+    () => saved?.fullSolutionUnlocked ?? false,
+  );
+  const [chatMessages, setChatMessages] = useState<ChatMessage[]>(
+    () => saved?.chatMessages ?? INITIAL_CHAT_MESSAGES,
+  );
 
+  useEffect(() => {
+    try {
+      const payload: PersistedState = {
+        solvedIds,
+        codeByProblemId,
+        xp,
+        totalHintsUsed,
+        fullSolutionUnlocked,
+        chatMessages,
+      };
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // ignore storage quota failures
+    }
+  }, [solvedIds, codeByProblemId, xp, totalHintsUsed, fullSolutionUnlocked, chatMessages]);
+
+  const problems = useMemo<Problem[]>(
+    () =>
+      PROBLEMS.map((p) => {
+        if (solvedIds.includes(p.id)) {
+          return { ...p, status: 'solved' };
+        }
+        return {
+          ...p,
+          status: p.status === 'solved' ? 'unsolved' : p.status,
+        };
+      }),
+    [solvedIds],
+  );
+
+  const patterns = useMemo<PatternNode[]>(() => {
+    const base = PATTERN_NODES.map((pat) => ({
+      ...pat,
+      hintsUsed: Math.min(pat.totalHints, pat.hintsUsed + (extraHintsByPattern[pat.id] ?? 0)),
+    }));
+    return derivePatterns(base, problems);
+  }, [extraHintsByPattern, problems]);
+
+  const extraSolvedCount = Math.max(
+    0,
+    solvedIds.filter((id) => !INITIAL_SOLVED_IDS.includes(id)).length,
+  );
+  const totalSolved = BASELINE_SOLVED_COUNT + extraSolvedCount;
   const level = Math.max(4, 1 + Math.floor(xp / 350));
 
   const activePattern = useMemo(
@@ -55,6 +196,28 @@ export function App() {
     () => problems.find((p) => p.id === activeProblemId) ?? problems[0],
     [problems, activeProblemId],
   );
+
+  const nextProblemCandidate = useMemo(() => {
+    const samePatternNext = problems.find(
+      (p) =>
+        p.patternId === activeProblem.patternId &&
+        p.id !== activeProblem.id &&
+        p.status !== 'solved',
+    );
+    if (samePatternNext) return samePatternNext;
+
+    const unlockedPatternIds = new Set(
+      patterns.filter((pat) => pat.status !== 'locked').map((pat) => pat.id),
+    );
+    return (
+      problems.find(
+        (p) =>
+          p.id !== activeProblem.id &&
+          unlockedPatternIds.has(p.patternId) &&
+          p.status !== 'solved',
+      ) ?? null
+    );
+  }, [activeProblem.id, activeProblem.patternId, patterns, problems]);
 
   const handleSelectNavTab = (tab: NavTab) => {
     setView(tab);
@@ -88,47 +251,18 @@ export function App() {
   };
 
   const handleProblemSolved = (problemId: string, xpReward: number) => {
-    let newlySolvedPatternId: string | null = null;
-    setProblems((prev) =>
-      prev.map((p) => {
-        if (p.id !== problemId) return p;
-        if (p.status !== 'solved') {
-          newlySolvedPatternId = p.patternId;
-        }
-        return { ...p, status: 'solved' };
-      }),
-    );
-
+    setSolvedIds((prev) => (prev.includes(problemId) ? prev : [...prev, problemId]));
     if (xpReward > 0) {
       setXp((prev) => prev + xpReward);
-      setTotalSolved((prev) => prev + 1);
-    }
-
-    if (newlySolvedPatternId) {
-      const targetPid = newlySolvedPatternId;
-      setPatterns((prev) =>
-        prev.map((pat) => {
-          if (pat.id !== targetPid) return pat;
-          const nextSolved = Math.min(pat.totalProblems, pat.solvedCount + 1);
-          return {
-            ...pat,
-            solvedCount: nextSolved,
-            status: nextSolved >= pat.totalProblems ? 'done' : pat.status,
-          };
-        }),
-      );
     }
   };
 
   const handleHintUsed = () => {
     setTotalHintsUsed((prev) => prev + 1);
-    setPatterns((prev) =>
-      prev.map((pat) =>
-        pat.id === activeProblem.patternId
-          ? { ...pat, hintsUsed: Math.min(pat.totalHints, pat.hintsUsed + 1) }
-          : pat,
-      ),
-    );
+    setExtraHintsByPattern((prev) => ({
+      ...prev,
+      [activeProblem.patternId]: (prev[activeProblem.patternId] ?? 0) + 1,
+    }));
   };
 
   const handleSendChat = (text: string) => {
@@ -143,6 +277,19 @@ export function App() {
       text: buildTutorReply(text, activePattern.name),
     };
     setChatMessages((prev) => [...prev, userMsg, aiMsg]);
+  };
+
+  const handleResetProgress = () => {
+    window.localStorage.removeItem(STORAGE_KEY);
+    setSolvedIds(INITIAL_SOLVED_IDS);
+    setCodeByProblemId({});
+    setXp(1240);
+    setTotalHintsUsed(11);
+    setExtraHintsByPattern({});
+    setFullSolutionUnlocked(false);
+    setChatMessages(INITIAL_CHAT_MESSAGES);
+    setSelectedPatternId('sliding-window');
+    setActiveProblemId('longest-substring-without-repeating');
   };
 
   const currentNavTab: NavTab = view === 'editor' ? 'patterns' : view;
@@ -177,6 +324,7 @@ export function App() {
             streakDays={streakDays}
             level={level}
             xp={xp}
+            onResetProgress={handleResetProgress}
           />
         )}
 
@@ -209,7 +357,11 @@ export function App() {
         )}
 
         {view === 'practice' && (
-          <PracticeView problems={problems} onOpenProblem={handleOpenProblem} />
+          <PracticeView
+            problems={problems}
+            patterns={patterns}
+            onOpenProblem={handleOpenProblem}
+          />
         )}
 
         {view === 'leaderboard' && (
@@ -223,15 +375,25 @@ export function App() {
         {view === 'editor' && (
           <ProblemEditorView
             problem={activeProblem}
+            savedCode={codeByProblemId[activeProblem.id]}
+            hasNextProblem={nextProblemCandidate !== null}
             streakDays={streakDays}
             level={level}
             xp={xp}
+            onCodeChange={(pid, next) =>
+              setCodeByProblemId((prev) => ({ ...prev, [pid]: next }))
+            }
             onBackToMap={() => setView('map')}
             onBackToPattern={(pid) => {
               setSelectedPatternId(pid);
               setView('patterns');
             }}
             onProblemSolved={handleProblemSolved}
+            onOpenNextProblem={() => {
+              if (nextProblemCandidate) {
+                handleOpenProblem(nextProblemCandidate.id);
+              }
+            }}
             onHintUsed={handleHintUsed}
             onFailedRunCountChange={(count) => {
               if (count >= 3) setFullSolutionUnlocked(true);

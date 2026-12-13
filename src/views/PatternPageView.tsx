@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PatternVisualizer } from '../components/PatternVisualizer';
 import type { Difficulty, PatternNode, Problem } from '../types';
 
 interface PatternPageViewProps {
@@ -221,6 +222,7 @@ export function PatternPageView({
         {guideOpen && (
           <div className="mt-4 flex flex-col gap-4 border-t border-[#FFFFFF17] pt-4">
             <p className="text-[14px] leading-5 text-[#F2F2FA]">{pattern.guideSummary}</p>
+            {pattern.visual && <PatternVisualizer visual={pattern.visual} />}
             <div className="grid gap-3 md:grid-cols-2">
               <div className="flex flex-col gap-2 rounded-[14px] border border-[#FFFFFF17] bg-[#0A0A12] p-4">
                 <span className="font-mono text-[11px] tracking-[0.1em] text-[#00F0FF]">

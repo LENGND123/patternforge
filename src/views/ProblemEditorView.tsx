@@ -1,36 +1,47 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { CaseStatus, Problem } from '../types';
-import { runSolutionCode, type CaseResult } from '../utils/codeRunner';
+import { runCustomInput, runSolutionCode, type CaseResult } from '../utils/codeRunner';
 
 interface ProblemEditorViewProps {
   problem: Problem;
+  savedCode?: string;
+  hasNextProblem: boolean;
   streakDays: number;
   level: number;
   xp: number;
+  onCodeChange: (problemId: string, code: string) => void;
   onBackToMap: () => void;
   onBackToPattern: (patternId: string) => void;
   onProblemSolved: (problemId: string, xpReward: number) => void;
+  onOpenNextProblem: () => void;
   onHintUsed: () => void;
   onFailedRunCountChange: (count: number) => void;
 }
 
 export function ProblemEditorView({
   problem,
+  savedCode,
+  hasNextProblem,
   streakDays,
   level,
   xp,
+  onCodeChange,
   onBackToMap,
   onBackToPattern,
   onProblemSolved,
+  onOpenNextProblem,
   onHintUsed,
   onFailedRunCountChange,
 }: ProblemEditorViewProps) {
-  const [code, setCode] = useState(problem.starterCode);
+  const initialCode = savedCode ?? problem.starterCode;
+  const [code, setCode] = useState(initialCode);
   const [caseResults, setCaseResults] = useState<CaseResult[]>(() =>
     problem.testCases.map((tc) => ({
       id: tc.id,
       status: tc.initialStatus ?? 'idle',
       actualDisplay: tc.initialStatus === 'pass' ? tc.expectedDisplay : '—',
+      logs: [],
+      runtimeMs: 0,
     })),
   );
   const [selectedCaseId, setSelectedCaseId] = useState<number | null>(null);
@@ -40,14 +51,27 @@ export function ProblemEditorView({
   const [failedRuns, setFailedRuns] = useState(0);
   const [solutionLoaded, setSolutionLoaded] = useState(false);
   const [submitBanner, setSubmitBanner] = useState<string | null>(null);
+  const [customMode, setCustomMode] = useState(false);
+  const [customArgsRaw, setCustomArgsRaw] = useState(() =>
+    problem.testCases[0]?.args.map((a) => JSON.stringify(a)).join(', ') ?? '',
+  );
+  const [customResult, setCustomResult] = useState<{
+    ok: boolean;
+    outputDisplay: string;
+    logs: string[];
+    runtimeMs: number;
+    error?: string;
+  } | null>(null);
 
   useEffect(() => {
-    setCode(problem.starterCode);
+    setCode(savedCode ?? problem.starterCode);
     setCaseResults(
       problem.testCases.map((tc) => ({
         id: tc.id,
         status: tc.initialStatus ?? 'idle',
         actualDisplay: tc.initialStatus === 'pass' ? tc.expectedDisplay : '—',
+        logs: [],
+        runtimeMs: 0,
       })),
     );
     setSelectedCaseId(null);
@@ -57,7 +81,17 @@ export function ProblemEditorView({
     setFailedRuns(0);
     setSolutionLoaded(false);
     setSubmitBanner(null);
-  }, [problem.id, problem.starterCode, problem.testCases]);
+    setCustomMode(false);
+    setCustomArgsRaw(
+      problem.testCases[0]?.args.map((a) => JSON.stringify(a)).join(', ') ?? '',
+    );
+    setCustomResult(null);
+  }, [problem.id, problem.starterCode, problem.testCases, savedCode]);
+
+  const updateCode = (next: string) => {
+    setCode(next);
+    onCodeChange(problem.id, next);
+  };
 
   const solutionUnlocked = failedRuns >= 3;
   const usedHintsCount =
@@ -88,32 +122,63 @@ export function ProblemEditorView({
 
   const handleLoadSolution = () => {
     if (!solutionUnlocked) return;
-    setCode(problem.solutionCode);
+    updateCode(problem.solutionCode);
     setSolutionLoaded(true);
     setCompileError(null);
   };
 
-  const handleRun = () => {
+  const handleRun = useCallback(() => {
     setSubmitBanner(null);
-    const outcome = runSolutionCode(code, problem.fnName, problem.testCases, problem.id);
+    if (customMode) {
+      const out = runCustomInput(code, problem.fnName, customArgsRaw);
+      setCustomResult(out);
+      return out.ok;
+    }
+
+    const outcome = runSolutionCode(
+      code,
+      problem.fnName,
+      problem.testCases,
+      problem.compareMode ?? 'exact',
+    );
     setCaseResults(outcome.results);
     setCompileError(outcome.compileError ?? null);
 
     if (!outcome.allPassed) {
-      const nextFailed = failedRuns + 1;
-      setFailedRuns(nextFailed);
-      onFailedRunCountChange(nextFailed);
+      setFailedRuns((prev) => {
+        const nextFailed = prev + 1;
+        onFailedRunCountChange(nextFailed);
+        return nextFailed;
+      });
       const firstFail = outcome.results.find((r) => r.status === 'fail');
       if (firstFail) setSelectedCaseId(firstFail.id);
     } else {
       setSelectedCaseId(outcome.results[0]?.id ?? null);
     }
     return outcome.allPassed;
-  };
+  }, [
+    code,
+    customArgsRaw,
+    customMode,
+    onFailedRunCountChange,
+    problem.compareMode,
+    problem.fnName,
+    problem.testCases,
+  ]);
 
-  const handleSubmit = () => {
-    const passed = handleRun();
-    if (passed) {
+  const handleSubmit = useCallback(() => {
+    setCustomMode(false);
+    const outcome = runSolutionCode(
+      code,
+      problem.fnName,
+      problem.testCases,
+      problem.compareMode ?? 'exact',
+    );
+    setCaseResults(outcome.results);
+    setCompileError(outcome.compileError ?? null);
+
+    if (outcome.allPassed) {
+      setSelectedCaseId(outcome.results[0]?.id ?? null);
       const alreadySolved = problem.status === 'solved';
       onProblemSolved(problem.id, alreadySolved ? 0 : problem.xpReward);
       setSubmitBanner(
@@ -122,18 +187,44 @@ export function ProblemEditorView({
           : `Accepted! +${problem.xpReward} XP earned.`,
       );
     } else {
+      setFailedRuns((prev) => {
+        const nextFailed = prev + 1;
+        onFailedRunCountChange(nextFailed);
+        return nextFailed;
+      });
+      const firstFail = outcome.results.find((r) => r.status === 'fail');
+      if (firstFail) setSelectedCaseId(firstFail.id);
       setSubmitBanner('Some test cases failed. Check the failing case below.');
     }
-  };
+  }, [
+    code,
+    onFailedRunCountChange,
+    onProblemSolved,
+    problem.compareMode,
+    problem.fnName,
+    problem.id,
+    problem.status,
+    problem.testCases,
+    problem.xpReward,
+  ]);
 
   const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      if (e.shiftKey) {
+        handleSubmit();
+      } else {
+        handleRun();
+      }
+      return;
+    }
     if (e.key === 'Tab') {
       e.preventDefault();
       const target = e.currentTarget;
       const start = target.selectionStart;
       const end = target.selectionEnd;
       const nextCode = `${code.slice(0, start)}  ${code.slice(end)}`;
-      setCode(nextCode);
+      updateCode(nextCode);
       requestAnimationFrame(() => {
         target.selectionStart = target.selectionEnd = start + 2;
       });
@@ -198,9 +289,16 @@ export function ProblemEditorView({
       <div className="flex min-h-0 flex-1 flex-col gap-5 lg:flex-row">
         {/* Problem Panel */}
         <section className="flex w-full shrink-0 flex-col gap-4 overflow-y-auto rounded-[20px] border border-[#FFFFFF17] bg-[#FFFFFF0A] p-6 lg:w-[560px]">
-          <h1 className="text-[24px] font-bold leading-[30px] tracking-[-0.02em] text-[#F2F2FA]">
-            {problem.title}
-          </h1>
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="text-[24px] font-bold leading-[30px] tracking-[-0.02em] text-[#F2F2FA]">
+              {problem.title}
+            </h1>
+            {problem.status === 'solved' && (
+              <span className="shrink-0 rounded-full border border-[#3DDC9766] bg-[#3DDC9714] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#3DDC97]">
+                SOLVED
+              </span>
+            )}
+          </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <span
@@ -333,12 +431,26 @@ export function ProblemEditorView({
                   solution.js
                 </span>
               </div>
+              <button
+                type="button"
+                onClick={() => setCustomMode((prev) => !prev)}
+                className={`cursor-pointer rounded-[8px] px-3 py-1.5 font-mono text-[12px] leading-4 transition-colors ${
+                  customMode
+                    ? 'bg-[#FF3DCB24] text-[#FF3DCB]'
+                    : 'text-[#9A9AB5] hover:text-[#F2F2FA]'
+                }`}
+              >
+                Custom input
+              </button>
             </div>
             <div className="flex items-center gap-3">
+              <span className="hidden font-mono text-[11px] text-[#9A9AB5]/70 sm:inline">
+                Ctrl+Enter Run
+              </span>
               <button
                 type="button"
                 onClick={() => {
-                  setCode(problem.starterCode);
+                  updateCode(problem.starterCode);
                   setCompileError(null);
                   setSubmitBanner(null);
                 }}
@@ -363,50 +475,116 @@ export function ProblemEditorView({
             <textarea
               aria-label="JavaScript solution editor"
               value={code}
-              onChange={(e) => setCode(e.target.value)}
+              onChange={(e) => updateCode(e.target.value)}
               onKeyDown={handleEditorKeyDown}
               spellCheck={false}
-              className="min-h-[320px] w-full flex-1 resize-none bg-transparent font-mono text-[13px] leading-[22px] text-[#F2F2FA] focus:outline-none"
+              className="min-h-[300px] w-full flex-1 resize-none bg-transparent font-mono text-[13px] leading-[22px] text-[#F2F2FA] focus:outline-none"
             />
           </div>
 
-          {/* Optional Case / Result Drawer */}
-          {(submitBanner || compileError || (activeCase && activeCaseResult)) && (
-            <div className="flex flex-col gap-1.5 border-t border-[#FFFFFF17] bg-[#0E0E18] px-5 py-3 font-mono text-[12px] leading-[18px]">
-              {submitBanner && (
-                <div
-                  className={
-                    allCasesPassed && !compileError ? 'text-[#3DDC97]' : 'text-[#FF6B7A]'
-                  }
-                >
-                  {submitBanner}
+          {/* Custom Input / Result Drawer */}
+          {(customMode ||
+            submitBanner ||
+            compileError ||
+            (activeCase && activeCaseResult)) && (
+            <div className="flex flex-col gap-2 border-t border-[#FFFFFF17] bg-[#0E0E18] px-5 py-3 font-mono text-[12px] leading-[18px]">
+              {customMode && (
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] tracking-[0.08em] text-[#FF3DCB]">
+                      CUSTOM ARGUMENTS (COMMA-SEPARATED JSON)
+                    </span>
+                    {customResult && (
+                      <span className="text-[11px] text-[#9A9AB5]">
+                        {customResult.runtimeMs} ms
+                      </span>
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    value={customArgsRaw}
+                    onChange={(e) => setCustomArgsRaw(e.target.value)}
+                    placeholder='e.g. "pwwkew"'
+                    className="w-full rounded-[8px] border border-[#FFFFFF17] bg-[#0A0A12] px-3 py-1.5 font-mono text-[12px] text-[#F2F2FA] focus:border-[#00F0FF66] focus:outline-none"
+                  />
+                  {customResult && (
+                    <div className="flex flex-col gap-1">
+                      <div className={customResult.ok ? 'text-[#3DDC97]' : 'text-[#FF6B7A]'}>
+                        {customResult.error
+                          ? `Error: ${customResult.error}`
+                          : `Output: ${customResult.outputDisplay}`}
+                      </div>
+                      {customResult.logs.length > 0 && (
+                        <div className="text-[#9A9AB5]">
+                          stdout: {customResult.logs.join(' | ')}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
-              {compileError && <div className="text-[#FF6B7A]">Syntax/Runtime: {compileError}</div>}
-              {activeCase && activeCaseResult && (
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[#9A9AB5]">
-                  <span>
-                    <strong className="text-[#F2F2FA]">{activeCase.label}:</strong>{' '}
-                    {activeCase.inputDisplay}
+
+              {submitBanner && (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span
+                    className={
+                      allCasesPassed && !compileError ? 'text-[#3DDC97]' : 'text-[#FF6B7A]'
+                    }
+                  >
+                    {submitBanner}
                   </span>
-                  <span>
-                    Expected:{' '}
-                    <span className="text-[#3DDC97]">{activeCase.expectedDisplay}</span>
-                  </span>
-                  <span>
-                    Output:{' '}
-                    <span
-                      className={
-                        activeCaseResult.status === 'pass'
-                          ? 'text-[#3DDC97]'
-                          : activeCaseResult.status === 'fail'
-                            ? 'text-[#FF6B7A]'
-                            : 'text-[#9A9AB5]'
-                      }
+                  {allCasesPassed && !compileError && hasNextProblem && (
+                    <button
+                      type="button"
+                      onClick={onOpenNextProblem}
+                      className="cursor-pointer rounded-full border border-[#00F0FF66] bg-[#00F0FF14] px-3 py-1 font-sans text-[12px] font-semibold text-[#00F0FF] transition-colors hover:bg-[#00F0FF24]"
                     >
-                      {activeCaseResult.error ?? activeCaseResult.actualDisplay}
+                      Next problem →
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {compileError && (
+                <div className="text-[#FF6B7A]">Syntax/Runtime: {compileError}</div>
+              )}
+
+              {!customMode && activeCase && activeCaseResult && (
+                <div className="flex flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[#9A9AB5]">
+                    <span>
+                      <strong className="text-[#F2F2FA]">{activeCase.label}:</strong>{' '}
+                      {activeCase.inputDisplay}
                     </span>
-                  </span>
+                    <span>
+                      Expected:{' '}
+                      <span className="text-[#3DDC97]">{activeCase.expectedDisplay}</span>
+                    </span>
+                    <span>
+                      Output:{' '}
+                      <span
+                        className={
+                          activeCaseResult.status === 'pass'
+                            ? 'text-[#3DDC97]'
+                            : activeCaseResult.status === 'fail'
+                              ? 'text-[#FF6B7A]'
+                              : 'text-[#9A9AB5]'
+                        }
+                      >
+                        {activeCaseResult.error ?? activeCaseResult.actualDisplay}
+                      </span>
+                    </span>
+                    {activeCaseResult.runtimeMs > 0 && (
+                      <span className="text-[11px] text-[#9A9AB5]/80">
+                        {activeCaseResult.runtimeMs} ms
+                      </span>
+                    )}
+                  </div>
+                  {activeCaseResult.logs.length > 0 && (
+                    <div className="text-[11px] text-[#9A9AB5]">
+                      stdout: {activeCaseResult.logs.join(' | ')}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -418,7 +596,7 @@ export function ProblemEditorView({
               {problem.testCases.map((tc) => {
                 const res = caseResults.find((r) => r.id === tc.id);
                 const status: CaseStatus = res?.status ?? 'idle';
-                const isSelected = selectedCaseId === tc.id;
+                const isSelected = !customMode && selectedCaseId === tc.id;
 
                 const styleClass =
                   status === 'pass'
@@ -433,9 +611,10 @@ export function ProblemEditorView({
                   <button
                     key={tc.id}
                     type="button"
-                    onClick={() =>
-                      setSelectedCaseId((prev) => (prev === tc.id ? null : tc.id))
-                    }
+                    onClick={() => {
+                      setCustomMode(false);
+                      setSelectedCaseId((prev) => (prev === tc.id ? null : tc.id));
+                    }}
                     className={`cursor-pointer rounded-full border px-3 py-1.5 font-mono text-[12px] leading-4 transition-colors ${styleClass} ${
                       isSelected ? 'bg-[#FFFFFF12]' : 'hover:bg-[#FFFFFF08]'
                     }`}

@@ -1,9 +1,11 @@
-import type { CaseStatus, TestCase } from '../types';
+import type { CaseStatus, Problem, TestCase } from '../types';
 
 export interface CaseResult {
   id: number;
   status: CaseStatus;
   actualDisplay: string;
+  logs: string[];
+  runtimeMs: number;
   error?: string;
 }
 
@@ -24,9 +26,29 @@ function normalizeTriplets(val: unknown): unknown {
   return val;
 }
 
-function deepEqual(a: unknown, b: unknown, problemId: string): boolean {
-  if (problemId === '3sum') {
+function normalizeStringGroups(val: unknown): unknown {
+  if (!Array.isArray(val)) return val;
+  if (val.every((item) => Array.isArray(item))) {
+    return val
+      .map((arr) => [...(arr as string[])].sort())
+      .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  }
+  return val;
+}
+
+function deepEqual(
+  a: unknown,
+  b: unknown,
+  compareMode: Problem['compareMode'] = 'exact',
+): boolean {
+  if (compareMode === 'unordered-nested') {
     return JSON.stringify(normalizeTriplets(a)) === JSON.stringify(normalizeTriplets(b));
+  }
+  if (compareMode === 'unordered-groups') {
+    return (
+      JSON.stringify(normalizeStringGroups(a)) ===
+      JSON.stringify(normalizeStringGroups(b))
+    );
   }
   if (typeof a === 'number' && typeof b === 'number') {
     return Math.abs(a - b) < 1e-5;
@@ -47,27 +69,14 @@ export function runSolutionCode(
   code: string,
   fnName: string,
   testCases: TestCase[],
-  problemId: string,
+  compareMode: Problem['compareMode'] = 'exact',
 ): { results: CaseResult[]; allPassed: boolean; compileError?: string } {
-  let compiledFn: (...args: unknown[]) => unknown;
+  let compiledFactory: (scopedConsole: { log: (...args: unknown[]) => void }) => ((...args: unknown[]) => unknown) | null;
   try {
-    const factory = new Function(
+    compiledFactory = new Function(
+      'console',
       `${code}\n; return typeof ${fnName} === 'function' ? ${fnName} : null;`,
-    );
-    const fn = factory() as ((...args: unknown[]) => unknown) | null;
-    if (!fn) {
-      return {
-        results: testCases.map((tc) => ({
-          id: tc.id,
-          status: 'fail',
-          actualDisplay: '—',
-          error: `Function "${fnName}" not found.`,
-        })),
-        allPassed: false,
-        compileError: `Define function ${fnName}(...) to run tests.`,
-      };
-    }
-    compiledFn = fn;
+    ) as typeof compiledFactory;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     return {
@@ -75,6 +84,8 @@ export function runSolutionCode(
         id: tc.id,
         status: 'fail',
         actualDisplay: '—',
+        logs: [],
+        runtimeMs: 0,
         error: msg,
       })),
       allPassed: false,
@@ -83,27 +94,121 @@ export function runSolutionCode(
   }
 
   const results: CaseResult[] = testCases.map((tc) => {
+    const logs: string[] = [];
+    const scopedConsole = {
+      log: (...args: unknown[]) => {
+        if (logs.length < 20) {
+          logs.push(args.map((a) => (typeof a === 'string' ? a : formatOutput(a))).join(' '));
+        }
+      },
+    };
+
+    const start = performance.now();
     try {
+      const fn = compiledFactory(scopedConsole);
+      if (!fn) {
+        return {
+          id: tc.id,
+          status: 'fail',
+          actualDisplay: '—',
+          logs,
+          runtimeMs: 0,
+          error: `Function "${fnName}" not found.`,
+        };
+      }
       const clonedArgs = tc.args.map((arg) => cloneArg(arg));
-      const actual = compiledFn(...clonedArgs);
-      const passed = deepEqual(actual, tc.expected, problemId);
+      const actual = fn(...clonedArgs);
+      const elapsed = Math.max(0.01, Number((performance.now() - start).toFixed(2)));
+      const passed = deepEqual(actual, tc.expected, compareMode);
       return {
         id: tc.id,
         status: passed ? 'pass' : 'fail',
         actualDisplay: formatOutput(actual),
+        logs,
+        runtimeMs: elapsed,
       };
     } catch (err) {
+      const elapsed = Math.max(0.01, Number((performance.now() - start).toFixed(2)));
       return {
         id: tc.id,
         status: 'fail',
         actualDisplay: 'Error',
+        logs,
+        runtimeMs: elapsed,
         error: err instanceof Error ? err.message : String(err),
       };
     }
   });
 
+  const missingFn = results.every((r) => r.error === `Function "${fnName}" not found.`);
+
   return {
     results,
     allPassed: results.every((r) => r.status === 'pass'),
+    compileError: missingFn ? `Define function ${fnName}(...) to run tests.` : undefined,
   };
+}
+
+export function runCustomInput(
+  code: string,
+  fnName: string,
+  rawArgsJson: string,
+): { ok: boolean; outputDisplay: string; logs: string[]; runtimeMs: number; error?: string } {
+  let parsedArgs: unknown[];
+  try {
+    const parsed = JSON.parse(`[${rawArgsJson}]`) as unknown[];
+    parsedArgs = parsed;
+  } catch (err) {
+    return {
+      ok: false,
+      outputDisplay: '—',
+      logs: [],
+      runtimeMs: 0,
+      error: `Invalid input JSON: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+
+  const logs: string[] = [];
+  const scopedConsole = {
+    log: (...args: unknown[]) => {
+      if (logs.length < 20) {
+        logs.push(args.map((a) => (typeof a === 'string' ? a : formatOutput(a))).join(' '));
+      }
+    },
+  };
+
+  const start = performance.now();
+  try {
+    const factory = new Function(
+      'console',
+      `${code}\n; return typeof ${fnName} === 'function' ? ${fnName} : null;`,
+    ) as (c: typeof scopedConsole) => ((...args: unknown[]) => unknown) | null;
+    const fn = factory(scopedConsole);
+    if (!fn) {
+      return {
+        ok: false,
+        outputDisplay: '—',
+        logs,
+        runtimeMs: 0,
+        error: `Function "${fnName}" not found.`,
+      };
+    }
+    const result = fn(...parsedArgs);
+    const runtimeMs = Math.max(0.01, Number((performance.now() - start).toFixed(2)));
+    return {
+      ok: true,
+      outputDisplay: formatOutput(result),
+      logs,
+      runtimeMs,
+    };
+  } catch (err) {
+    const runtimeMs = Math.max(0.01, Number((performance.now() - start).toFixed(2)));
+    return {
+      ok: false,
+      outputDisplay: 'Error',
+      logs,
+      runtimeMs,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
 }

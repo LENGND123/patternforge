@@ -34,6 +34,20 @@ export interface Problem {
   solutionCode: string;
   testCases: TestCase[];
   xpReward: number;
+  compareMode?: 'exact' | 'unordered-nested' | 'unordered-groups';
+}
+
+export interface VisualStep {
+  left: number;
+  right: number;
+  stateLabel: string;
+  caption: string;
+}
+
+export interface PatternVisual {
+  title: string;
+  items: string[];
+  steps: VisualStep[];
 }
 
 export interface PatternNode {
@@ -43,6 +57,7 @@ export interface PatternNode {
   numberLabel: string;
   subtitle: string;
   status: PatternStatus;
+  prerequisites: string[];
   totalProblems: number;
   solvedCount: number;
   hintsUsed: number;
@@ -52,7 +67,8 @@ export interface PatternNode {
   guideSummary: string;
   guideSteps: string[];
   templateCode: string;
-  // SVG layout coordinates (532x660 viewBox)
+  visual?: PatternVisual;
+  // SVG layout coordinates (532x590 viewBox)
   cx: number;
   cy: number;
   labelSide: 'left' | 'right';
