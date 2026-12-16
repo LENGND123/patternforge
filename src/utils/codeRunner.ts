@@ -1,214 +1,189 @@
-import type { CaseStatus, Problem, TestCase } from '../types';
+import type { Problem, TestCase } from '../types.ts';
+import type { SandboxRequest, SandboxResponse } from '../workers/codeSandbox.worker.ts';
+import {
+  evaluateCustomInput,
+  evaluateSolution,
+  formatOutput,
+  type CaseResult,
+  type CustomEvaluationResult,
+  type SuiteEvaluationResult,
+} from './codeEvaluator.ts';
 
-export interface CaseResult {
-  id: number;
-  status: CaseStatus;
-  actualDisplay: string;
-  logs: string[];
-  runtimeMs: number;
-  error?: string;
+export {
+  evaluateCustomInput as runCustomInput,
+  evaluateSolution as runSolutionCode,
+  formatOutput,
+  type CaseResult,
+  type CustomEvaluationResult,
+  type SuiteEvaluationResult,
+};
+
+export const DEFAULT_SANDBOX_TIMEOUT_MS = 2000;
+
+export interface SandboxWorkerLike {
+  postMessage: (message: SandboxRequest) => void;
+  terminate: () => void;
+  onmessage: ((event: MessageEvent<SandboxResponse>) => void) | null;
+  onerror: ((event: ErrorEvent) => void) | null;
 }
 
-function cloneArg<T>(value: T): T {
-  if (typeof structuredClone === 'function') {
-    return structuredClone(value);
-  }
-  return JSON.parse(JSON.stringify(value)) as T;
+export type WorkerFactory = () => SandboxWorkerLike;
+
+function createDefaultWorker(): SandboxWorkerLike {
+  return new Worker(new URL('../workers/codeSandbox.worker.ts', import.meta.url), {
+    type: 'module',
+  });
 }
 
-function normalizeTriplets(val: unknown): unknown {
-  if (!Array.isArray(val)) return val;
-  if (val.every((item) => Array.isArray(item))) {
-    return val
-      .map((arr) => [...(arr as number[])].sort((a, b) => a - b))
-      .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
-  }
-  return val;
-}
+let nextRequestId = 1;
 
-function normalizeStringGroups(val: unknown): unknown {
-  if (!Array.isArray(val)) return val;
-  if (val.every((item) => Array.isArray(item))) {
-    return val
-      .map((arr) => [...(arr as string[])].sort())
-      .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
-  }
-  return val;
-}
-
-function deepEqual(
-  a: unknown,
-  b: unknown,
-  compareMode: Problem['compareMode'] = 'exact',
-): boolean {
-  if (compareMode === 'unordered-nested') {
-    return JSON.stringify(normalizeTriplets(a)) === JSON.stringify(normalizeTriplets(b));
-  }
-  if (compareMode === 'unordered-groups') {
-    return (
-      JSON.stringify(normalizeStringGroups(a)) ===
-      JSON.stringify(normalizeStringGroups(b))
+function executeInWorker<T>(
+  request: SandboxRequest,
+  timeoutMs: number,
+  onTimeout: () => T,
+  onWorkerError: (message: string) => T,
+  extract: (response: SandboxResponse) => T | null,
+  workerFactory: WorkerFactory = createDefaultWorker,
+): Promise<T> {
+  if (typeof Worker === 'undefined' && workerFactory === createDefaultWorker) {
+    // Fallback for non-browser test runtimes without global Worker
+    if (request.type === 'run-suite') {
+      return Promise.resolve(
+        evaluateSolution(
+          request.code,
+          request.fnName,
+          request.testCases,
+          request.compareMode,
+        ) as unknown as T,
+      );
+    }
+    return Promise.resolve(
+      evaluateCustomInput(
+        request.code,
+        request.fnName,
+        request.rawArgsJson,
+      ) as unknown as T,
     );
   }
-  if (typeof a === 'number' && typeof b === 'number') {
-    return Math.abs(a - b) < 1e-5;
-  }
-  return JSON.stringify(a) === JSON.stringify(b);
+
+  return new Promise<T>((resolve) => {
+    const worker = workerFactory();
+    let settled = false;
+
+    const cleanup = () => {
+      worker.onmessage = null;
+      worker.onerror = null;
+      worker.terminate();
+    };
+
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(onTimeout());
+    }, timeoutMs);
+
+    worker.onmessage = (event: MessageEvent<SandboxResponse>) => {
+      if (settled) return;
+      const result = extract(event.data);
+      if (result === null) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      resolve(result);
+    };
+
+    worker.onerror = (event: ErrorEvent) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      resolve(onWorkerError(event.message || 'Worker execution failed.'));
+    };
+
+    worker.postMessage(request);
+  });
 }
 
-export function formatOutput(val: unknown): string {
-  if (val === undefined) return 'undefined';
-  try {
-    return JSON.stringify(val);
-  } catch {
-    return String(val);
-  }
-}
-
-export function runSolutionCode(
+export function runSolutionCodeInSandbox(
   code: string,
   fnName: string,
   testCases: TestCase[],
   compareMode: Problem['compareMode'] = 'exact',
-): { results: CaseResult[]; allPassed: boolean; compileError?: string } {
-  let compiledFactory: (scopedConsole: { log: (...args: unknown[]) => void }) => ((...args: unknown[]) => unknown) | null;
-  try {
-    compiledFactory = new Function(
-      'console',
-      `${code}\n; return typeof ${fnName} === 'function' ? ${fnName} : null;`,
-    ) as typeof compiledFactory;
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    return {
+  timeoutMs: number = DEFAULT_SANDBOX_TIMEOUT_MS,
+  workerFactory: WorkerFactory = createDefaultWorker,
+): Promise<SuiteEvaluationResult> {
+  const requestId = nextRequestId++;
+  const timeoutLabel = (timeoutMs / 1000).toFixed(1);
+
+  return executeInWorker<SuiteEvaluationResult>(
+    { type: 'run-suite', requestId, code, fnName, testCases, compareMode },
+    timeoutMs,
+    () => ({
       results: testCases.map((tc) => ({
         id: tc.id,
         status: 'fail',
-        actualDisplay: '—',
+        actualDisplay: 'Timeout',
         logs: [],
-        runtimeMs: 0,
-        error: msg,
+        runtimeMs: timeoutMs,
+        error: `Time Limit Exceeded (${timeoutLabel}s)`,
       })),
       allPassed: false,
-      compileError: msg,
-    };
-  }
-
-  const results: CaseResult[] = testCases.map((tc) => {
-    const logs: string[] = [];
-    const scopedConsole = {
-      log: (...args: unknown[]) => {
-        if (logs.length < 20) {
-          logs.push(args.map((a) => (typeof a === 'string' ? a : formatOutput(a))).join(' '));
-        }
-      },
-    };
-
-    const start = performance.now();
-    try {
-      const fn = compiledFactory(scopedConsole);
-      if (!fn) {
-        return {
-          id: tc.id,
-          status: 'fail',
-          actualDisplay: '—',
-          logs,
-          runtimeMs: 0,
-          error: `Function "${fnName}" not found.`,
-        };
-      }
-      const clonedArgs = tc.args.map((arg) => cloneArg(arg));
-      const actual = fn(...clonedArgs);
-      const elapsed = Math.max(0.01, Number((performance.now() - start).toFixed(2)));
-      const passed = deepEqual(actual, tc.expected, compareMode);
-      return {
-        id: tc.id,
-        status: passed ? 'pass' : 'fail',
-        actualDisplay: formatOutput(actual),
-        logs,
-        runtimeMs: elapsed,
-      };
-    } catch (err) {
-      const elapsed = Math.max(0.01, Number((performance.now() - start).toFixed(2)));
-      return {
+      timedOut: true,
+      compileError: `Time Limit Exceeded (${timeoutLabel}s) — possible infinite loop detected; execution stopped in Web Worker sandbox.`,
+    }),
+    (message) => ({
+      results: testCases.map((tc) => ({
         id: tc.id,
         status: 'fail',
         actualDisplay: 'Error',
-        logs,
-        runtimeMs: elapsed,
-        error: err instanceof Error ? err.message : String(err),
-      };
-    }
-  });
-
-  const missingFn = results.every((r) => r.error === `Function "${fnName}" not found.`);
-
-  return {
-    results,
-    allPassed: results.every((r) => r.status === 'pass'),
-    compileError: missingFn ? `Define function ${fnName}(...) to run tests.` : undefined,
-  };
+        logs: [],
+        runtimeMs: 0,
+        error: message,
+      })),
+      allPassed: false,
+      compileError: message,
+    }),
+    (response) =>
+      response.type === 'run-suite' && response.requestId === requestId
+        ? response.payload
+        : null,
+    workerFactory,
+  );
 }
 
-export function runCustomInput(
+export function runCustomInputInSandbox(
   code: string,
   fnName: string,
   rawArgsJson: string,
-): { ok: boolean; outputDisplay: string; logs: string[]; runtimeMs: number; error?: string } {
-  let parsedArgs: unknown[];
-  try {
-    const parsed = JSON.parse(`[${rawArgsJson}]`) as unknown[];
-    parsedArgs = parsed;
-  } catch (err) {
-    return {
+  timeoutMs: number = DEFAULT_SANDBOX_TIMEOUT_MS,
+  workerFactory: WorkerFactory = createDefaultWorker,
+): Promise<CustomEvaluationResult> {
+  const requestId = nextRequestId++;
+  const timeoutLabel = (timeoutMs / 1000).toFixed(1);
+
+  return executeInWorker<CustomEvaluationResult>(
+    { type: 'run-custom', requestId, code, fnName, rawArgsJson },
+    timeoutMs,
+    () => ({
       ok: false,
-      outputDisplay: '—',
+      outputDisplay: 'Timeout',
       logs: [],
-      runtimeMs: 0,
-      error: `Invalid input JSON: ${err instanceof Error ? err.message : String(err)}`,
-    };
-  }
-
-  const logs: string[] = [];
-  const scopedConsole = {
-    log: (...args: unknown[]) => {
-      if (logs.length < 20) {
-        logs.push(args.map((a) => (typeof a === 'string' ? a : formatOutput(a))).join(' '));
-      }
-    },
-  };
-
-  const start = performance.now();
-  try {
-    const factory = new Function(
-      'console',
-      `${code}\n; return typeof ${fnName} === 'function' ? ${fnName} : null;`,
-    ) as (c: typeof scopedConsole) => ((...args: unknown[]) => unknown) | null;
-    const fn = factory(scopedConsole);
-    if (!fn) {
-      return {
-        ok: false,
-        outputDisplay: '—',
-        logs,
-        runtimeMs: 0,
-        error: `Function "${fnName}" not found.`,
-      };
-    }
-    const result = fn(...parsedArgs);
-    const runtimeMs = Math.max(0.01, Number((performance.now() - start).toFixed(2)));
-    return {
-      ok: true,
-      outputDisplay: formatOutput(result),
-      logs,
-      runtimeMs,
-    };
-  } catch (err) {
-    const runtimeMs = Math.max(0.01, Number((performance.now() - start).toFixed(2)));
-    return {
+      runtimeMs: timeoutMs,
+      timedOut: true,
+      error: `Time Limit Exceeded (${timeoutLabel}s) — possible infinite loop detected; execution stopped in Web Worker sandbox.`,
+    }),
+    (message) => ({
       ok: false,
       outputDisplay: 'Error',
-      logs,
-      runtimeMs,
-      error: err instanceof Error ? err.message : String(err),
-    };
-  }
+      logs: [],
+      runtimeMs: 0,
+      error: message,
+    }),
+    (response) =>
+      response.type === 'run-custom' && response.requestId === requestId
+        ? response.payload
+        : null,
+    workerFactory,
+  );
 }

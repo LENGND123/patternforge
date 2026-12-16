@@ -405,8 +405,11 @@ export function PatternMapView({
             <h2 className="text-[18px] font-semibold leading-[22px] text-[#F2F2FA]">
               AI tutor
             </h2>
-            <span className="rounded-full border border-[#00F0FF66] px-[10px] py-1 font-mono text-[11px] leading-[14px] text-[#00F0FF]">
-              ONLINE
+            <span
+              title="Rule-based pattern coach (simulated demo responses)"
+              className="rounded-full border border-[#00F0FF66] px-[10px] py-1 font-mono text-[11px] leading-[14px] text-[#00F0FF]"
+            >
+              RULE-BASED
             </span>
           </div>
 

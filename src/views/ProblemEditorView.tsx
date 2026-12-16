@@ -1,6 +1,10 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CaseStatus, Problem } from '../types';
-import { runCustomInput, runSolutionCode, type CaseResult } from '../utils/codeRunner';
+import {
+  runCustomInputInSandbox,
+  runSolutionCodeInSandbox,
+  type CaseResult,
+} from '../utils/codeRunner';
 
 interface ProblemEditorViewProps {
   problem: Problem;
@@ -62,6 +66,14 @@ export function ProblemEditorView({
     runtimeMs: number;
     error?: string;
   } | null>(null);
+  const [isRunning, setIsRunning] = useState(false);
+  const runEpochRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      runEpochRef.current += 1;
+    };
+  }, []);
 
   // Notify parent when failedRuns reaches unlock threshold without calling setState during render/updater
   useEffect(() => {
@@ -108,68 +120,95 @@ export function ProblemEditorView({
     setCompileError(null);
   };
 
-  const handleRun = useCallback(() => {
+  const handleRun = useCallback(async () => {
+    if (isRunning) return false;
+    const epoch = ++runEpochRef.current;
+    setIsRunning(true);
     setSubmitBanner(null);
-    if (customMode) {
-      const out = runCustomInput(code, problem.fnName, customArgsRaw);
-      setCustomResult(out);
-      return out.ok;
-    }
 
-    const outcome = runSolutionCode(
-      code,
-      problem.fnName,
-      problem.testCases,
-      problem.compareMode ?? 'exact',
-    );
-    setCaseResults(outcome.results);
-    setCompileError(outcome.compileError ?? null);
+    try {
+      if (customMode) {
+        const out = await runCustomInputInSandbox(code, problem.fnName, customArgsRaw);
+        if (runEpochRef.current !== epoch) return false;
+        setCustomResult(out);
+        return out.ok;
+      }
 
-    if (!outcome.allPassed) {
-      setFailedRuns((prev) => prev + 1);
-      const firstFail = outcome.results.find((r) => r.status === 'fail');
-      if (firstFail) setSelectedCaseId(firstFail.id);
-    } else {
-      setSelectedCaseId(outcome.results[0]?.id ?? null);
+      const outcome = await runSolutionCodeInSandbox(
+        code,
+        problem.fnName,
+        problem.testCases,
+        problem.compareMode ?? 'exact',
+      );
+      if (runEpochRef.current !== epoch) return false;
+
+      setCaseResults(outcome.results);
+      setCompileError(outcome.compileError ?? null);
+
+      if (!outcome.allPassed) {
+        setFailedRuns((prev) => prev + 1);
+        const firstFail = outcome.results.find((r) => r.status === 'fail');
+        if (firstFail) setSelectedCaseId(firstFail.id);
+      } else {
+        setSelectedCaseId(outcome.results[0]?.id ?? null);
+      }
+      return outcome.allPassed;
+    } finally {
+      if (runEpochRef.current === epoch) {
+        setIsRunning(false);
+      }
     }
-    return outcome.allPassed;
   }, [
     code,
     customArgsRaw,
     customMode,
+    isRunning,
     problem.compareMode,
     problem.fnName,
     problem.testCases,
   ]);
 
-  const handleSubmit = useCallback(() => {
+  const handleSubmit = useCallback(async () => {
+    if (isRunning) return;
+    const epoch = ++runEpochRef.current;
+    setIsRunning(true);
     setCustomMode(false);
-    const outcome = runSolutionCode(
-      code,
-      problem.fnName,
-      problem.testCases,
-      problem.compareMode ?? 'exact',
-    );
-    setCaseResults(outcome.results);
-    setCompileError(outcome.compileError ?? null);
 
-    if (outcome.allPassed) {
-      setSelectedCaseId(outcome.results[0]?.id ?? null);
-      const alreadySolved = problem.status === 'solved';
-      onProblemSolved(problem.id, alreadySolved ? 0 : problem.xpReward);
-      setSubmitBanner(
-        alreadySolved
-          ? 'All test cases passed! Solution verified.'
-          : `Accepted! +${problem.xpReward} XP earned.`,
+    try {
+      const outcome = await runSolutionCodeInSandbox(
+        code,
+        problem.fnName,
+        problem.testCases,
+        problem.compareMode ?? 'exact',
       );
-    } else {
-      setFailedRuns((prev) => prev + 1);
-      const firstFail = outcome.results.find((r) => r.status === 'fail');
-      if (firstFail) setSelectedCaseId(firstFail.id);
-      setSubmitBanner('Some test cases failed. Check the failing case below.');
+      if (runEpochRef.current !== epoch) return;
+
+      setCaseResults(outcome.results);
+      setCompileError(outcome.compileError ?? null);
+
+      if (outcome.allPassed) {
+        setSelectedCaseId(outcome.results[0]?.id ?? null);
+        const alreadySolved = problem.status === 'solved';
+        onProblemSolved(problem.id, alreadySolved ? 0 : problem.xpReward);
+        setSubmitBanner(
+          alreadySolved
+            ? 'All test cases passed! Solution verified.'
+            : `Accepted! +${problem.xpReward} XP earned.`,
+        );
+      } else {
+        setFailedRuns((prev) => prev + 1);
+        const firstFail = outcome.results.find((r) => r.status === 'fail');
+        if (firstFail) setSelectedCaseId(firstFail.id);
+        setSubmitBanner('Some test cases failed. Check the failing case below.');
+      }
+    } finally {
+      if (runEpochRef.current === epoch) {
+        setIsRunning(false);
+      }
     }
   }, [
     code,
+    isRunning,
     onProblemSolved,
     problem.compareMode,
     problem.fnName,
@@ -601,14 +640,16 @@ export function ProblemEditorView({
               <button
                 type="button"
                 onClick={handleRun}
-                className="cursor-pointer rounded-[12px] border border-[#00F0FF80] px-[22px] py-[11px] font-sans text-[14px] font-semibold leading-[18px] text-[#00F0FF] transition-colors hover:bg-[#00F0FF14]"
+                disabled={isRunning}
+                className="cursor-pointer rounded-[12px] border border-[#00F0FF80] px-[22px] py-[11px] font-sans text-[14px] font-semibold leading-[18px] text-[#00F0FF] transition-colors hover:bg-[#00F0FF14] disabled:cursor-wait disabled:opacity-60"
               >
-                Run
+                {isRunning ? 'Running...' : 'Run'}
               </button>
               <button
                 type="button"
                 onClick={handleSubmit}
-                className={`cursor-pointer rounded-[12px] px-[22px] py-[11px] font-sans text-[14px] font-semibold leading-[18px] transition-all ${
+                disabled={isRunning}
+                className={`cursor-pointer rounded-[12px] px-[22px] py-[11px] font-sans text-[14px] font-semibold leading-[18px] transition-all disabled:cursor-wait disabled:opacity-60 ${
                   allCasesPassed
                     ? 'pf-btn-cyan font-bold'
                     : 'bg-[#FFFFFF0F] text-[#9A9AB5] hover:bg-[#FFFFFF17] hover:text-[#F2F2FA]'

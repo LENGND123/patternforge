@@ -44,10 +44,15 @@ export function LeaderboardView({
     <div className="relative z-10 mx-auto flex w-full max-w-[1000px] flex-col gap-6 pb-4">
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div className="flex flex-col gap-2">
-          <span className="font-mono text-[12px] font-medium leading-4 tracking-[0.12em] text-[#00F0FF]">
-            RANKINGS · WEEK 48
-          </span>
+        <div className="flex min-w-0 flex-col gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="font-mono text-[12px] font-medium leading-4 tracking-[0.12em] text-[#00F0FF]">
+              RANKINGS · WEEK 48
+            </span>
+            <span className="rounded-full border border-[#FFFFFF17] bg-[#FFFFFF08] px-2.5 py-0.5 font-mono text-[10px] tracking-[0.08em] text-[#9A9AB5]">
+              {scope === 'friends' ? 'SIMULATED FRIENDS' : 'SIMULATED DEMO'}
+            </span>
+          </div>
           <h1 className="text-[44px] font-bold leading-[48px] tracking-[-0.03em] text-[#F2F2FA]">
             Leaderboard
           </h1>
@@ -56,7 +61,7 @@ export function LeaderboardView({
           </p>
         </div>
 
-        <div className="flex items-center gap-2 self-start sm:self-auto">
+        <div className="flex shrink-0 items-center gap-2 self-start sm:self-auto">
           {(
             [
               { id: 'week', label: 'This week' },
@@ -70,7 +75,7 @@ export function LeaderboardView({
                 key={pill.id}
                 type="button"
                 onClick={() => setScope(pill.id)}
-                className={`cursor-pointer rounded-full px-4 py-2 font-sans text-[13px] leading-4 transition-colors ${
+                className={`cursor-pointer whitespace-nowrap rounded-full px-4 py-2 font-sans text-[13px] leading-4 transition-colors ${
                   active
                     ? 'bg-[#00F0FF] font-semibold text-[#07070D]'
                     : 'border border-[#FFFFFF17] font-medium text-[#9A9AB5] hover:text-[#F2F2FA]'

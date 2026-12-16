@@ -1,11 +1,20 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PROBLEMS } from '../src/data/patternForgeData.ts';
-import { runCustomInput, runSolutionCode } from '../src/utils/codeRunner.ts';
+import { PATTERN_NODES, PROBLEMS } from '../src/data/patternForgeData.ts';
+import {
+  runCustomInput,
+  runCustomInputInSandbox,
+  runSolutionCode,
+  runSolutionCodeInSandbox,
+  type SandboxWorkerLike,
+} from '../src/utils/codeRunner.ts';
+
+test('dataset matches expected 10 patterns and 25 problems', () => {
+  assert.equal(PATTERN_NODES.length, 10);
+  assert.equal(PROBLEMS.length, 25);
+});
 
 test('every problem solutionCode passes all of its testCases', () => {
-  assert.ok(PROBLEMS.length >= 18, `Expected at least 18 problems, got ${PROBLEMS.length}`);
-
   for (const problem of PROBLEMS) {
     const outcome = runSolutionCode(
       problem.solutionCode,
@@ -45,4 +54,90 @@ test('codeRunner captures console.log stdout and supports custom input', () => {
   assert.equal(out.ok, true);
   assert.equal(out.outputDisplay, '7');
   assert.deepEqual(out.logs, ['sum 7']);
+});
+
+test('Web Worker sandbox terminates runaway execution on timeout (infinite loop guard)', async () => {
+  let terminated = false;
+  const hangingWorkerFactory = (): SandboxWorkerLike => ({
+    onmessage: null,
+    onerror: null,
+    postMessage() {
+      // Simulate infinite loop: never responds
+    },
+    terminate() {
+      terminated = true;
+    },
+  });
+
+  const target = PROBLEMS[0]!;
+  const suiteOutcome = await runSolutionCodeInSandbox(
+    'function lengthOfLongestSubstring() { while (true) {} }',
+    target.fnName,
+    target.testCases,
+    'exact',
+    30,
+    hangingWorkerFactory,
+  );
+
+  assert.equal(terminated, true);
+  assert.equal(suiteOutcome.allPassed, false);
+  assert.equal(suiteOutcome.timedOut, true);
+  assert.match(suiteOutcome.compileError ?? '', /Time Limit Exceeded/);
+  assert.equal(suiteOutcome.results.every((r) => r.status === 'fail'), true);
+
+  let customTerminated = false;
+  const customHangingFactory = (): SandboxWorkerLike => ({
+    onmessage: null,
+    onerror: null,
+    postMessage() {},
+    terminate() {
+      customTerminated = true;
+    },
+  });
+
+  const customOutcome = await runCustomInputInSandbox(
+    'function f() { while (true) {} }',
+    'f',
+    '"abc"',
+    30,
+    customHangingFactory,
+  );
+
+  assert.equal(customTerminated, true);
+  assert.equal(customOutcome.ok, false);
+  assert.equal(customOutcome.timedOut, true);
+  assert.match(customOutcome.error ?? '', /Time Limit Exceeded/);
+});
+
+test('Web Worker sandbox handles worker errors cleanly', async () => {
+  let terminated = false;
+  const errorWorkerFactory = (): SandboxWorkerLike => {
+    const worker: SandboxWorkerLike = {
+      onmessage: null,
+      onerror: null,
+      postMessage() {
+        queueMicrotask(() => {
+          worker.onerror?.({ message: 'Out of memory' } as ErrorEvent);
+        });
+      },
+      terminate() {
+        terminated = true;
+      },
+    };
+    return worker;
+  };
+
+  const target = PROBLEMS[0]!;
+  const outcome = await runSolutionCodeInSandbox(
+    target.solutionCode,
+    target.fnName,
+    target.testCases,
+    'exact',
+    500,
+    errorWorkerFactory,
+  );
+
+  assert.equal(terminated, true);
+  assert.equal(outcome.allPassed, false);
+  assert.equal(outcome.compileError, 'Out of memory');
 });
