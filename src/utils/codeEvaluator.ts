@@ -1,4 +1,4 @@
-import type { CaseStatus, Problem, TestCase } from '../types';
+import type { CaseStatus, Problem, TestCase } from '../types.ts';
 
 export interface CaseResult {
   id: number;
@@ -52,7 +52,7 @@ function normalizeStringGroups(val: unknown): unknown {
   return val;
 }
 
-function deepEqual(
+export function deepEqual(
   a: unknown,
   b: unknown,
   compareMode: Problem['compareMode'] = 'exact',
@@ -135,7 +135,7 @@ export function evaluateSolution(
           error: `Function "${fnName}" not found.`,
         };
       }
-      const clonedArgs = tc.args.map((arg) => cloneArg(arg));
+      const clonedArgs = tc.args.map((arg: unknown) => cloneArg(arg));
       const actual = fn(...clonedArgs);
       const elapsed = Math.max(0.01, Number((performance.now() - start).toFixed(2)));
       const passed = deepEqual(actual, tc.expected, compareMode);
@@ -168,23 +168,35 @@ export function evaluateSolution(
   };
 }
 
+export function parseArgsArray(
+  rawArgsJson: string,
+): { ok: true; args: unknown[] } | { ok: false; error: string } {
+  try {
+    return { ok: true, args: JSON.parse(`[${rawArgsJson}]`) as unknown[] };
+  } catch (err) {
+    return {
+      ok: false,
+      error: `Invalid input JSON: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+}
+
 export function evaluateCustomInput(
   code: string,
   fnName: string,
   rawArgsJson: string,
 ): CustomEvaluationResult {
-  let parsedArgs: unknown[];
-  try {
-    parsedArgs = JSON.parse(`[${rawArgsJson}]`) as unknown[];
-  } catch (err) {
+  const parsed = parseArgsArray(rawArgsJson);
+  if (!parsed.ok) {
     return {
       ok: false,
       outputDisplay: '—',
       logs: [],
       runtimeMs: 0,
-      error: `Invalid input JSON: ${err instanceof Error ? err.message : String(err)}`,
+      error: parsed.error,
     };
   }
+  const parsedArgs = parsed.args;
 
   const logs: string[] = [];
   const scopedConsole = {

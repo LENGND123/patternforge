@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { NavTab } from '../types';
+import type { NavTab, UserProfile } from '../types';
 
 interface NavbarProps {
   activeTab: NavTab;
@@ -7,6 +7,9 @@ interface NavbarProps {
   streakDays: number;
   level: number;
   xp: number;
+  userProfile: UserProfile | null;
+  onOpenAuth: () => void;
+  onSignOut: () => void;
   onResetProgress: () => void;
 }
 
@@ -23,6 +26,9 @@ export function Navbar({
   streakDays,
   level,
   xp,
+  userProfile,
+  onOpenAuth,
+  onSignOut,
   onResetProgress,
 }: NavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -82,10 +88,30 @@ export function Navbar({
           </span>
         </button>
 
+        {userProfile ? (
+          <button
+            type="button"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            className="flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-[#38E58D55] bg-[#38E58D14] px-3.5 py-2 font-mono text-[12px] font-semibold text-[#38E58D]"
+          >
+            @{userProfile.username}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onOpenAuth}
+            className="shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-[#FFFFFF24] bg-[#FFFFFF0A] px-3.5 py-2 font-sans text-[13px] font-semibold text-[#F2F2FA] transition-colors hover:border-[#00F0FF66] hover:text-[#00F0FF]"
+          >
+            Sign in
+          </button>
+        )}
+
         {menuOpen && (
-          <div className="absolute right-0 top-12 z-30 flex w-60 flex-col gap-2.5 rounded-[16px] border border-[#FFFFFF17] bg-[#0D0D16] p-4 shadow-2xl">
+          <div className="absolute right-0 top-12 z-30 flex w-64 flex-col gap-2.5 rounded-[16px] border border-[#FFFFFF17] bg-[#0D0D16] p-4 shadow-2xl">
             <div className="flex items-center justify-between font-mono text-[11px] text-[#9A9AB5]">
-              <span>NAWAZISH · LV {level}</span>
+              <span>
+                {(userProfile?.displayName || 'LOCAL GUEST').toUpperCase()} · LV {level}
+              </span>
               <span className="text-[#00F0FF]">{xp.toLocaleString('en-US')} XP</span>
             </div>
             <div className="text-[12px] leading-4 text-[#9A9AB5]">
@@ -93,6 +119,29 @@ export function Navbar({
                 ? `${xpRemaining} XP to reach Level ${level + 1}.`
                 : 'Ready for next level!'}
             </div>
+            {userProfile ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onSignOut();
+                }}
+                className="cursor-pointer rounded-[10px] border border-[#FFFFFF24] px-3 py-1.5 font-mono text-[11px] text-[#F2F2FA] transition-colors hover:bg-[#FFFFFF12]"
+              >
+                Sign out (@{userProfile.username})
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen(false);
+                  onOpenAuth();
+                }}
+                className="cursor-pointer rounded-[10px] border border-[#00F0FF66] px-3 py-1.5 font-mono text-[11px] text-[#00F0FF] transition-colors hover:bg-[#00F0FF14]"
+              >
+                Sign in for Cloud Sync
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -101,7 +150,7 @@ export function Navbar({
               }}
               className="mt-1 cursor-pointer rounded-[10px] border border-[#FF6B7A66] px-3 py-1.5 font-mono text-[11px] text-[#FF6B7A] transition-colors hover:bg-[#FF6B7A14]"
             >
-              Reset progress
+              Reset local progress
             </button>
           </div>
         )}

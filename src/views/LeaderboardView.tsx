@@ -1,11 +1,18 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { LEADERBOARD_ALL_TIME, LEADERBOARD_WEEK } from '../data/patternForgeData';
-import type { LeaderboardEntry } from '../types';
+import {
+  addFriendByUsername,
+  fetchCloudLeaderboard,
+  isSupabaseConfigured,
+} from '../lib/supabase';
+import type { LeaderboardEntry, UserProfile } from '../types';
 
 interface LeaderboardViewProps {
   userSolvedCount: number;
   userStreakDays: number;
   userXp: number;
+  userProfile: UserProfile | null;
+  onOpenAuth: () => void;
 }
 
 type ScopeFilter = 'week' | 'all_time' | 'friends';
@@ -14,26 +21,74 @@ export function LeaderboardView({
   userSolvedCount,
   userStreakDays,
   userXp,
+  userProfile,
+  onOpenAuth,
 }: LeaderboardViewProps) {
   const [scope, setScope] = useState<ScopeFilter>('week');
+  const [cloudEntries, setCloudEntries] = useState<LeaderboardEntry[] | null>(null);
+  const [loadingCloud, setLoadingCloud] = useState(false);
+  const [friendHandle, setFriendHandle] = useState('');
+  const [friendStatus, setFriendStatus] = useState<{ ok: boolean; text: string } | null>(null);
 
-  const rawEntries: LeaderboardEntry[] =
+  const loadCloud = useCallback(async () => {
+    if (!isSupabaseConfigured) {
+      setCloudEntries(null);
+      return;
+    }
+    setLoadingCloud(true);
+    try {
+      const res = await fetchCloudLeaderboard(scope, userProfile?.id);
+      if (res && res.entries.length > 0) {
+        setCloudEntries(res.entries);
+      } else if (scope === 'friends' && res && userProfile) {
+        setCloudEntries(res.entries);
+      } else {
+        setCloudEntries(null);
+      }
+    } finally {
+      setLoadingCloud(false);
+    }
+  }, [scope, userProfile]);
+
+  useEffect(() => {
+    void loadCloud();
+  }, [loadCloud]);
+
+  const handleAddFriend = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!userProfile) {
+      onOpenAuth();
+      return;
+    }
+    const result = await addFriendByUsername(userProfile.id, friendHandle);
+    setFriendStatus({ ok: result.ok, text: result.message });
+    if (result.ok) {
+      setFriendHandle('');
+      await loadCloud();
+    }
+  };
+
+  const fallbackRaw: LeaderboardEntry[] =
     scope === 'all_time' ? LEADERBOARD_ALL_TIME : LEADERBOARD_WEEK;
 
-  const syncedEntries = rawEntries
+  const fallbackSynced = fallbackRaw
     .map((entry) =>
       entry.isYou
         ? {
             ...entry,
-            solved: scope === 'all_time' ? entry.solved + Math.max(0, userSolvedCount - 42) : userSolvedCount,
+            name: userProfile?.displayName || `${entry.name}`,
+            solved: userSolvedCount,
             streakDays: userStreakDays,
-            xp: scope === 'all_time' ? entry.xp + Math.max(0, userXp - 1240) : userXp,
+            xp: userXp,
           }
         : entry,
     )
     .filter((entry) => (scope === 'friends' ? entry.isFriend : true))
     .sort((a, b) => b.xp - a.xp)
     .map((entry, idx) => ({ ...entry, rank: idx + 1 }));
+
+  const usingLiveCloud = Boolean(cloudEntries && (scope !== 'friends' || userProfile));
+  const syncedEntries = usingLiveCloud && cloudEntries ? cloudEntries : fallbackSynced;
 
   const first = syncedEntries[0];
   const second = syncedEntries[1];
@@ -47,17 +102,29 @@ export function LeaderboardView({
         <div className="flex min-w-0 flex-col gap-2">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="font-mono text-[12px] font-medium leading-4 tracking-[0.12em] text-[#00F0FF]">
-              RANKINGS · WEEK 48
+              RANKINGS · LIVE WEEKLY &amp; ALL-TIME
             </span>
-            <span className="rounded-full border border-[#FFFFFF17] bg-[#FFFFFF08] px-2.5 py-0.5 font-mono text-[10px] tracking-[0.08em] text-[#9A9AB5]">
-              {scope === 'friends' ? 'SIMULATED FRIENDS' : 'SIMULATED DEMO'}
+            <span
+              className={`rounded-full border px-2.5 py-0.5 font-mono text-[10px] tracking-[0.08em] ${
+                usingLiveCloud
+                  ? 'border-[#38E58D55] bg-[#38E58D14] text-[#38E58D]'
+                  : 'border-[#FFFFFF17] bg-[#FFFFFF08] text-[#9A9AB5]'
+              }`}
+            >
+              {loadingCloud
+                ? 'SYNCING...'
+                : usingLiveCloud
+                  ? 'LIVE SUPABASE'
+                  : scope === 'friends'
+                    ? 'SIMULATED FRIENDS (DEMO)'
+                    : 'SIMULATED DEMO'}
             </span>
           </div>
           <h1 className="text-[44px] font-bold leading-[48px] tracking-[-0.03em] text-[#F2F2FA]">
             Leaderboard
           </h1>
           <p className="text-[16px] leading-6 text-[#9A9AB5]">
-            Har hafte XP reset hota hai. Solve karo, streak bachao, upar jao.
+            Solve problems to earn XP, hold your streak, and climb rankings across patterns.
           </p>
         </div>
 
@@ -87,6 +154,54 @@ export function LeaderboardView({
           })}
         </div>
       </div>
+
+      {/* Friends Add / Sign-in Prompt */}
+      {scope === 'friends' && (
+        <div className="flex flex-col justify-between gap-3 rounded-[16px] border border-[#FFFFFF17] bg-[#FFFFFF08] px-5 py-3.5 sm:flex-row sm:items-center">
+          {userProfile && isSupabaseConfigured ? (
+            <form onSubmit={handleAddFriend} className="flex w-full flex-wrap items-center gap-2.5">
+              <span className="font-mono text-[12px] text-[#9A9AB5]">Add friend by @handle:</span>
+              <input
+                type="text"
+                value={friendHandle}
+                onChange={(e) => setFriendHandle(e.target.value)}
+                placeholder="@aditya_dev"
+                className="min-w-[180px] flex-1 rounded-full border border-[#FFFFFF1F] bg-[#07070D] px-3.5 py-1.5 font-mono text-[12px] text-[#F2F2FA] outline-none focus:border-[#00F0FF]"
+              />
+              <button
+                type="submit"
+                className="cursor-pointer rounded-full bg-[#00F0FF] px-4 py-1.5 font-sans text-[12px] font-semibold text-[#07070D]"
+              >
+                Add Friend
+              </button>
+              {friendStatus && (
+                <span
+                  className={`font-mono text-[11px] ${
+                    friendStatus.ok ? 'text-[#38E58D]' : 'text-[#FF6B7A]'
+                  }`}
+                >
+                  {friendStatus.text}
+                </span>
+              )}
+            </form>
+          ) : (
+            <>
+              <span className="text-[13px] text-[#9A9AB5]">
+                {isSupabaseConfigured
+                  ? 'Sign in to add real friends and compare weekly streaks.'
+                  : 'Showing demo friends locally. Connect Supabase env vars to compete with real accounts.'}
+              </span>
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="shrink-0 cursor-pointer rounded-full border border-[#00F0FF66] bg-[#00F0FF14] px-4 py-1.5 font-mono text-[12px] font-semibold text-[#00F0FF]"
+              >
+                {isSupabaseConfigured ? 'Sign in' : 'Cloud Setup Info'}
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Podium */}
       <div className="grid grid-cols-1 items-end gap-4 md:grid-cols-3">

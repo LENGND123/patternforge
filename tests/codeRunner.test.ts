@@ -8,10 +8,30 @@ import {
   runSolutionCodeInSandbox,
   type SandboxWorkerLike,
 } from '../src/utils/codeRunner.ts';
+import {
+  buildJudgeProgram,
+  parseJudgeStdout,
+} from '../src/utils/judgeHarness.ts';
+import { getStarterCodeForLanguage, resolveSignature } from '../src/utils/languageTemplates.ts';
 
-test('dataset matches expected 10 patterns and 25 problems', () => {
+test('dataset has 10 patterns and 150+ problems with hidden cases and whyPattern', () => {
   assert.equal(PATTERN_NODES.length, 10);
-  assert.equal(PROBLEMS.length, 25);
+  assert.equal(PROBLEMS.length >= 150, true, `Expected >= 150 problems, got ${PROBLEMS.length}`);
+
+  const ids = new Set<string>();
+  for (const problem of PROBLEMS) {
+    assert.equal(ids.has(problem.id), false, `Duplicate problem id: ${problem.id}`);
+    ids.add(problem.id);
+    assert.ok(problem.whyPattern.trim().length > 10, `Missing whyPattern on ${problem.id}`);
+    const hiddenCount = problem.testCases.filter((tc) => tc.hidden).length;
+    assert.equal(hiddenCount >= 1, true, `Expected hidden test cases on ${problem.id}`);
+    assert.equal(problem.testCases.some((tc) => !tc.hidden), true, `Expected visible test cases on ${problem.id}`);
+
+    for (const lang of ['javascript', 'python', 'cpp', 'java'] as const) {
+      const code = getStarterCodeForLanguage(problem, lang);
+      assert.ok(code.includes(problem.fnName), `Starter for ${problem.id} (${lang}) missing ${problem.fnName}`);
+    }
+  }
 });
 
 test('every problem solutionCode passes all of its testCases', () => {
@@ -140,4 +160,35 @@ test('Web Worker sandbox handles worker errors cleanly', async () => {
   assert.equal(terminated, true);
   assert.equal(outcome.allPassed, false);
   assert.equal(outcome.compileError, 'Out of memory');
+});
+
+test('judgeHarness generates Python/C++/Java drivers for all 151 problems and parses stdout markers', () => {
+  for (const problem of PROBLEMS) {
+    const sig = resolveSignature(problem);
+    const cases = problem.testCases.slice(0, 2).map((tc) => ({ id: tc.id, args: tc.args }));
+    for (const lang of ['python', 'cpp', 'java'] as const) {
+      const src = buildJudgeProgram(
+        { fnName: problem.fnName, paramTypes: sig.paramTypes, returnType: sig.returnType },
+        lang,
+        getStarterCodeForLanguage(problem, lang),
+        cases,
+      );
+      assert.ok(src.includes(problem.fnName), `Judge driver for ${problem.id} (${lang}) missing fnName`);
+      assert.ok(src.includes('__PF_CASE__'), `Judge driver for ${problem.id} (${lang}) missing marker`);
+    }
+  }
+
+  const parsed = parseJudgeStdout(
+    'debug line\n__PF_CASE__1__3\n__PF_CASE__2__[1,2]\n',
+    [
+      { id: 1, expected: 3 },
+      { id: 2, expected: [2, 1] },
+    ],
+    'exact',
+    40,
+  );
+  assert.equal(parsed.results[0]?.status, 'pass');
+  assert.deepEqual(parsed.results[0]?.logs, ['debug line']);
+  assert.equal(parsed.results[1]?.status, 'fail');
+  assert.equal(parsed.allPassed, false);
 });

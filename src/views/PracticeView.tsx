@@ -35,17 +35,16 @@ export function PracticeView({ problems, patterns, onOpenProblem }: PracticeView
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const unlockedPatternIds = new Set(
-    patterns.filter((p) => p.status !== 'locked').map((p) => p.id),
-  );
-
-  const visibleProblems = problems.filter((p) => unlockedPatternIds.has(p.patternId));
+  const visibleProblems = problems;
 
   const patternChips = [
-    { id: 'all', label: 'All patterns' },
+    { id: 'all', label: `All (${problems.length})` },
     ...patterns
-      .filter((p) => p.status !== 'locked' && visibleProblems.some((pr) => pr.patternId === p.id))
-      .map((p) => ({ id: p.id, label: p.name })),
+      .filter((p) => visibleProblems.some((pr) => pr.patternId === p.id))
+      .map((p) => ({
+        id: p.id,
+        label: `${p.name} (${visibleProblems.filter((pr) => pr.patternId === p.id).length})`,
+      })),
   ];
 
   const filtered = visibleProblems.filter((p) => {
@@ -56,6 +55,7 @@ export function PracticeView({ problems, patterns, onOpenProblem }: PracticeView
       return (
         p.title.toLowerCase().includes(q) ||
         p.patternName.toLowerCase().includes(q) ||
+        p.whyPattern.toLowerCase().includes(q) ||
         p.tags.some((t) => t.toLowerCase().includes(q))
       );
     }
@@ -105,7 +105,7 @@ export function PracticeView({ problems, patterns, onOpenProblem }: PracticeView
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div className="flex flex-col gap-2">
           <span className="font-mono text-[12px] font-medium leading-4 tracking-[0.12em] text-[#00F0FF]">
-            PRACTICE · {visibleProblems.length} UNLOCKED PROBLEMS
+            PRACTICE · {visibleProblems.length} PROBLEMS · {patterns.length} PATTERNS
           </span>
           <h1 className="text-[44px] font-bold leading-[48px] tracking-[-0.03em] text-[#F2F2FA]">
             Practice

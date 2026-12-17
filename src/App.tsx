@@ -1,24 +1,52 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AuthModal } from './components/AuthModal';
 import { Navbar } from './components/Navbar';
 import {
   INITIAL_CHAT_MESSAGES,
   PATTERN_NODES,
   PROBLEMS,
 } from './data/patternForgeData';
-import type { ChatMessage, NavTab, PatternNode, Problem, ViewMode } from './types';
+import {
+  fetchUserCloudState,
+  isSupabaseConfigured,
+  recordSubmission,
+  supabase,
+  syncHintsUsed,
+  syncProblemProgress,
+  syncUserCode,
+} from './lib/supabase';
+import type {
+  ChatMessage,
+  NavTab,
+  PatternNode,
+  Problem,
+  SupportedLanguage,
+  UserProfile,
+  ViewMode,
+} from './types';
+import { getStarterCodeForLanguage } from './utils/languageTemplates';
 import { LeaderboardView } from './views/LeaderboardView';
 import { PatternMapView } from './views/PatternMapView';
 import { PatternPageView } from './views/PatternPageView';
 import { PracticeView } from './views/PracticeView';
 import { ProblemEditorView } from './views/ProblemEditorView';
 
-const STORAGE_KEY = 'patternforge_state_v1';
-const BASELINE_SOLVED_COUNT = 42;
+const STORAGE_KEY = 'patternforge_state_v2';
+const LEGACY_STORAGE_KEY = 'patternforge_state_v1';
 const INITIAL_SOLVED_IDS = PROBLEMS.filter((p) => p.status === 'solved').map((p) => p.id);
+
+export interface FailingCaseContext {
+  label: string;
+  inputDisplay: string;
+  expectedDisplay: string;
+  actualDisplay?: string;
+  error?: string;
+}
 
 interface PersistedState {
   solvedIds: string[];
-  codeByProblemId: Record<string, string>;
+  codeByKey: Record<string, string>;
+  language: SupportedLanguage;
   xp: number;
   totalHintsUsed: number;
   fullSolutionUnlocked: boolean;
@@ -27,13 +55,28 @@ interface PersistedState {
 
 function loadPersistedState(): PersistedState | null {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw =
+      window.localStorage.getItem(STORAGE_KEY) ??
+      window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as Partial<PersistedState>;
+    const parsed = JSON.parse(raw) as Partial<PersistedState> & {
+      codeByProblemId?: Record<string, string>;
+    };
     if (!Array.isArray(parsed.solvedIds)) return null;
+
+    const codeByKey: Record<string, string> = { ...(parsed.codeByKey ?? {}) };
+    if (parsed.codeByProblemId) {
+      for (const [pid, code] of Object.entries(parsed.codeByProblemId)) {
+        if (!codeByKey[`${pid}:javascript`]) {
+          codeByKey[`${pid}:javascript`] = code;
+        }
+      }
+    }
+
     return {
       solvedIds: parsed.solvedIds,
-      codeByProblemId: parsed.codeByProblemId ?? {},
+      codeByKey,
+      language: parsed.language ?? 'javascript',
       xp: typeof parsed.xp === 'number' ? parsed.xp : 1240,
       totalHintsUsed: typeof parsed.totalHintsUsed === 'number' ? parsed.totalHintsUsed : 11,
       fullSolutionUnlocked: Boolean(parsed.fullSolutionUnlocked),
@@ -47,21 +90,18 @@ function loadPersistedState(): PersistedState | null {
   }
 }
 
-function buildTutorReply(query: string, patternName: string): string {
+function buildTutorReply(query: string, problem: Problem): string {
   const q = query.toLowerCase();
   if (q.includes('shrink') || q.includes('while') || q.includes('left')) {
-    return 'Hamesha `while` loop se left pointer shrink karo jab tak window valid na ho jaye — `if` sirf ek element hatata hai.';
+    return `For "${problem.title}" (${problem.patternName}), shrink with a \`while\` loop until the invariant holds again — a single \`if\` only removes one element.`;
   }
   if (q.includes('time') || q.includes('complexity') || q.includes('o(n)')) {
-    return `${patternName} mein left aur right dono pointers sirf aage badhte hain, isliye total time O(n) rehta hai.`;
+    return `${problem.patternName} focus: ${problem.whyPattern}`;
   }
-  if (q.includes('map') || q.includes('set') || q.includes('hash')) {
-    return 'Unique elements track karne ke liye `Set` use karo; frequency count chahiye (jaise anagram/window) to `Map` use karo.';
+  if (q.includes('why') || q.includes('pattern') || q.includes('hint') || q.includes('stuck') || q.includes('debug') || q.includes('fail')) {
+    return `${problem.whyPattern} First try applying ${problem.hints[0] ?? 'a small dry-run on Case 1'}.`;
   }
-  if (q.includes('hint') || q.includes('stuck') || q.includes('help')) {
-    return `Pehle brute-force window likho, phir dekho kaunsi state incremental update ho sakti hai ${patternName} mein.`;
-  }
-  return `${patternName} ke liye invariant clear rakho: right expand karega, aur condition tootne par left tab tak shrink karega jab tak window valid ho.`;
+  return `${problem.patternName} insight for ${problem.title}: ${problem.whyPattern}`;
 }
 
 function derivePatterns(basePatterns: PatternNode[], problems: Problem[]): PatternNode[] {
@@ -126,10 +166,13 @@ export function App() {
   const [solvedIds, setSolvedIds] = useState<string[]>(
     () => saved?.solvedIds ?? INITIAL_SOLVED_IDS,
   );
-  const [codeByProblemId, setCodeByProblemId] = useState<Record<string, string>>(
-    () => saved?.codeByProblemId ?? {},
+  const [codeByKey, setCodeByKey] = useState<Record<string, string>>(
+    () => saved?.codeByKey ?? {},
   );
-  const [streakDays] = useState<number>(7);
+  const [language, setLanguage] = useState<SupportedLanguage>(
+    () => saved?.language ?? 'javascript',
+  );
+  const [streakDays, setStreakDays] = useState<number>(7);
   const [xp, setXp] = useState<number>(() => saved?.xp ?? 1240);
   const [totalHintsUsed, setTotalHintsUsed] = useState<number>(
     () => saved?.totalHintsUsed ?? 11,
@@ -141,12 +184,54 @@ export function App() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>(
     () => saved?.chatMessages ?? INITIAL_CHAT_MESSAGES,
   );
+  const [tutorBusy, setTutorBusy] = useState(false);
+  const [tutorMode, setTutorMode] = useState<'gemini' | 'rule-based'>('rule-based');
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  const hydrateFromCloud = useCallback(async () => {
+    if (!supabase || !isSupabaseConfigured) return;
+    const { data } = await supabase.auth.getUser();
+    const user = data.user;
+    if (!user) {
+      setUserProfile(null);
+      return;
+    }
+    const cloud = await fetchUserCloudState(user.id, user.email);
+    if (!cloud) return;
+    setUserProfile(cloud.profile);
+    setXp(cloud.profile.xp);
+    setStreakDays(cloud.profile.streakDays);
+    setTotalHintsUsed(cloud.profile.hintsUsed);
+    if (cloud.solvedIds.length > 0) {
+      setSolvedIds((prev) => Array.from(new Set([...prev, ...cloud.solvedIds])));
+    }
+    if (Object.keys(cloud.codeByKey).length > 0) {
+      setCodeByKey((prev) => ({ ...prev, ...cloud.codeByKey }));
+    }
+  }, []);
+
+  useEffect(() => {
+    void hydrateFromCloud();
+    if (!supabase) return;
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user) {
+        void hydrateFromCloud();
+      } else {
+        setUserProfile(null);
+      }
+    });
+    return () => {
+      sub.subscription.unsubscribe();
+    };
+  }, [hydrateFromCloud]);
 
   useEffect(() => {
     try {
       const payload: PersistedState = {
         solvedIds,
-        codeByProblemId,
+        codeByKey,
+        language,
         xp,
         totalHintsUsed,
         fullSolutionUnlocked,
@@ -156,7 +241,7 @@ export function App() {
     } catch {
       // ignore storage quota failures
     }
-  }, [solvedIds, codeByProblemId, xp, totalHintsUsed, fullSolutionUnlocked, chatMessages]);
+  }, [solvedIds, codeByKey, language, xp, totalHintsUsed, fullSolutionUnlocked, chatMessages]);
 
   const problems = useMemo<Problem[]>(
     () =>
@@ -180,12 +265,8 @@ export function App() {
     return derivePatterns(base, problems);
   }, [extraHintsByPattern, problems]);
 
-  const extraSolvedCount = Math.max(
-    0,
-    solvedIds.filter((id) => !INITIAL_SOLVED_IDS.includes(id)).length,
-  );
-  const totalSolved = BASELINE_SOLVED_COUNT + extraSolvedCount;
-  const level = Math.max(4, 1 + Math.floor(xp / 350));
+  const totalSolved = solvedIds.length;
+  const level = Math.max(1, 1 + Math.floor(xp / 350));
 
   const activePattern = useMemo(
     () => patterns.find((p) => p.id === selectedPatternId) ?? patterns[3],
@@ -251,38 +332,139 @@ export function App() {
   };
 
   const handleProblemSolved = (problemId: string, xpReward: number) => {
-    setSolvedIds((prev) => (prev.includes(problemId) ? prev : [...prev, problemId]));
+    const nextSolvedIds = solvedIds.includes(problemId) ? solvedIds : [...solvedIds, problemId];
+    const nextXp = xp + Math.max(0, xpReward);
+    setSolvedIds(nextSolvedIds);
     if (xpReward > 0) {
-      setXp((prev) => prev + xpReward);
+      setXp(nextXp);
+    }
+    if (userProfile) {
+      const prob = problems.find((p) => p.id === problemId);
+      const nextWeekly = (userProfile.weeklyXp ?? 0) + Math.max(0, xpReward);
+      setUserProfile((prev) =>
+        prev
+          ? {
+              ...prev,
+              xp: nextXp,
+              weeklyXp: nextWeekly,
+              solvedCount: nextSolvedIds.length,
+            }
+          : prev,
+      );
+      void syncProblemProgress({
+        userId: userProfile.id,
+        problemId,
+        patternId: prob?.patternId ?? activeProblem.patternId,
+        xpAwarded: Math.max(0, xpReward),
+        newXp: nextXp,
+        newWeeklyXp: nextWeekly,
+        newSolvedCount: nextSolvedIds.length,
+      });
     }
   };
 
   const handleHintUsed = () => {
-    setTotalHintsUsed((prev) => prev + 1);
+    const nextHints = totalHintsUsed + 1;
+    setTotalHintsUsed(nextHints);
     setExtraHintsByPattern((prev) => ({
       ...prev,
       [activeProblem.patternId]: (prev[activeProblem.patternId] ?? 0) + 1,
     }));
+    if (userProfile) {
+      void syncHintsUsed(userProfile.id, nextHints);
+    }
   };
 
-  const handleSendChat = (text: string) => {
-    const userMsg: ChatMessage = {
-      id: `u-${Date.now()}`,
-      sender: 'user',
-      text,
-    };
-    const aiMsg: ChatMessage = {
-      id: `a-${Date.now() + 1}`,
-      sender: 'ai',
-      text: buildTutorReply(text, activePattern.name),
-    };
-    setChatMessages((prev) => [...prev, userMsg, aiMsg]);
+  const handleSendChat = useCallback(
+    async (
+      text: string,
+      options?: {
+        code?: string;
+        language?: SupportedLanguage;
+        failingCase?: FailingCaseContext;
+      },
+    ): Promise<ChatMessage> => {
+      const userMsg: ChatMessage = {
+        id: `u-${Date.now()}`,
+        sender: 'user',
+        text,
+      };
+      setChatMessages((prev) => [...prev, userMsg]);
+      setTutorBusy(true);
+
+      const codeContext =
+        options?.code ??
+        codeByKey[`${activeProblem.id}:${options?.language ?? language}`] ??
+        getStarterCodeForLanguage(activeProblem, options?.language ?? language);
+
+      try {
+        const res = await fetch('/api/tutor', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            question: text,
+            history: chatMessages.slice(-6).map((m) => ({ sender: m.sender, text: m.text })),
+            problem: {
+              id: activeProblem.id,
+              title: activeProblem.title,
+              patternName: activeProblem.patternName,
+              difficulty: activeProblem.difficulty,
+              description: activeProblem.description,
+              whyPattern: activeProblem.whyPattern,
+            },
+            language: options?.language ?? language,
+            code: codeContext,
+            failingCase: options?.failingCase,
+          }),
+        });
+        if (res.ok) {
+          const payload = (await res.json()) as {
+            reply?: string | null;
+            source?: 'gemini' | 'rule-based';
+          };
+          if (payload.reply && payload.source === 'gemini') {
+            setTutorMode('gemini');
+            const aiMsg: ChatMessage = {
+              id: `a-${Date.now() + 1}`,
+              sender: 'ai',
+              text: payload.reply,
+              source: 'gemini',
+            };
+            setChatMessages((prev) => [...prev, aiMsg]);
+            return aiMsg;
+          }
+        }
+      } catch {
+        // Offline / local vite dev without serverless backend -> fall back cleanly
+      } finally {
+        setTutorBusy(false);
+      }
+
+      setTutorMode('rule-based');
+      const fallbackMsg: ChatMessage = {
+        id: `a-${Date.now() + 1}`,
+        sender: 'ai',
+        text: buildTutorReply(text, activeProblem),
+        source: 'rule-based',
+      };
+      setChatMessages((prev) => [...prev, fallbackMsg]);
+      return fallbackMsg;
+    },
+    [activeProblem, chatMessages, codeByKey, language],
+  );
+
+  const handleSignOut = async () => {
+    if (supabase) {
+      await supabase.auth.signOut();
+    }
+    setUserProfile(null);
   };
 
   const handleResetProgress = () => {
     window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(LEGACY_STORAGE_KEY);
     setSolvedIds(INITIAL_SOLVED_IDS);
-    setCodeByProblemId({});
+    setCodeByKey({});
     setXp(1240);
     setTotalHintsUsed(11);
     setExtraHintsByPattern({});
@@ -324,6 +506,9 @@ export function App() {
             streakDays={streakDays}
             level={level}
             xp={xp}
+            userProfile={userProfile}
+            onOpenAuth={() => setAuthModalOpen(true)}
+            onSignOut={() => void handleSignOut()}
             onResetProgress={handleResetProgress}
           />
         )}
@@ -335,10 +520,16 @@ export function App() {
             selectedPatternId={selectedPatternId}
             streakDays={streakDays}
             totalSolved={totalSolved}
+            totalProblemsCount={problems.length}
             totalHintsUsed={totalHintsUsed}
             fullSolutionUnlocked={fullSolutionUnlocked}
             chatMessages={chatMessages}
-            onSendChat={handleSendChat}
+            tutorMode={tutorMode}
+            tutorBusy={tutorBusy}
+            userDisplayName={userProfile?.displayName}
+            onSendChat={(text) => {
+              void handleSendChat(text);
+            }}
             onSelectPattern={handleSelectPattern}
             onResumePattern={handleResumePattern}
             onOpenProblem={handleOpenProblem}
@@ -369,6 +560,8 @@ export function App() {
             userSolvedCount={totalSolved}
             userStreakDays={streakDays}
             userXp={xp}
+            userProfile={userProfile}
+            onOpenAuth={() => setAuthModalOpen(true)}
           />
         )}
 
@@ -376,14 +569,39 @@ export function App() {
           <ProblemEditorView
             key={activeProblem.id}
             problem={activeProblem}
-            savedCode={codeByProblemId[activeProblem.id]}
+            language={language}
+            savedCodeByLang={{
+              javascript: codeByKey[`${activeProblem.id}:javascript`],
+              python: codeByKey[`${activeProblem.id}:python`],
+              cpp: codeByKey[`${activeProblem.id}:cpp`],
+              java: codeByKey[`${activeProblem.id}:java`],
+            }}
             hasNextProblem={nextProblemCandidate !== null}
             streakDays={streakDays}
             level={level}
             xp={xp}
-            onCodeChange={(pid, next) =>
-              setCodeByProblemId((prev) => ({ ...prev, [pid]: next }))
-            }
+            tutorMode={tutorMode}
+            onLanguageChange={(nextLang) => setLanguage(nextLang)}
+            onCodeChange={(pid, lang, next) => {
+              setCodeByKey((prev) => ({ ...prev, [`${pid}:${lang}`]: next }));
+              if (userProfile) {
+                void syncUserCode(userProfile.id, pid, lang, next);
+              }
+            }}
+            onRecordSubmission={(verdict, passedCases, totalCases, runtimeMs, lang) => {
+              if (userProfile) {
+                void recordSubmission({
+                  userId: userProfile.id,
+                  problemId: activeProblem.id,
+                  language: lang,
+                  verdict,
+                  passedCases,
+                  totalCases,
+                  runtimeMs,
+                });
+              }
+            }}
+            onAskTutor={(q, ctx) => handleSendChat(q, ctx)}
             onBackToMap={() => setView('map')}
             onBackToPattern={(pid) => {
               setSelectedPatternId(pid);
@@ -402,6 +620,14 @@ export function App() {
           />
         )}
       </div>
+
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthSuccess={() => {
+          void hydrateFromCloud();
+        }}
+      />
     </div>
   );
 }

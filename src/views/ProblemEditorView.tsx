@@ -1,19 +1,41 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CaseStatus, Problem } from '../types';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import type { FailingCaseContext } from '../App';
+import type { CaseStatus, ChatMessage, Problem, SupportedLanguage } from '../types';
 import {
   runCustomInputInSandbox,
   runSolutionCodeInSandbox,
   type CaseResult,
+  type CustomEvaluationResult,
+  type SuiteEvaluationResult,
 } from '../utils/codeRunner';
+import { getStarterCodeForLanguage } from '../utils/languageTemplates';
 
 interface ProblemEditorViewProps {
   problem: Problem;
-  savedCode?: string;
+  language: SupportedLanguage;
+  savedCodeByLang: Partial<Record<SupportedLanguage, string>>;
   hasNextProblem: boolean;
   streakDays: number;
   level: number;
   xp: number;
-  onCodeChange: (problemId: string, code: string) => void;
+  tutorMode: 'gemini' | 'rule-based';
+  onLanguageChange: (language: SupportedLanguage) => void;
+  onCodeChange: (problemId: string, language: SupportedLanguage, code: string) => void;
+  onRecordSubmission: (
+    verdict: 'accepted' | 'wrong_answer' | 'tle' | 'runtime_error',
+    passedCases: number,
+    totalCases: number,
+    runtimeMs: number,
+    language: SupportedLanguage,
+  ) => void;
+  onAskTutor: (
+    question: string,
+    context: {
+      code: string;
+      language: SupportedLanguage;
+      failingCase?: FailingCaseContext;
+    },
+  ) => Promise<ChatMessage>;
   onBackToMap: () => void;
   onBackToPattern: (patternId: string) => void;
   onProblemSolved: (problemId: string, xpReward: number) => void;
@@ -22,14 +44,29 @@ interface ProblemEditorViewProps {
   onFailedRunCountChange: (count: number) => void;
 }
 
+const LANGUAGE_META: Record<
+  SupportedLanguage,
+  { label: string; short: string; fileName: string }
+> = {
+  javascript: { label: 'JavaScript', short: 'JS', fileName: 'solution.js' },
+  python: { label: 'Python', short: 'Py', fileName: 'solution.py' },
+  cpp: { label: 'C++', short: 'C++', fileName: 'solution.cpp' },
+  java: { label: 'Java', short: 'Java', fileName: 'Solution.java' },
+};
+
 export function ProblemEditorView({
   problem,
-  savedCode,
+  language,
+  savedCodeByLang,
   hasNextProblem,
   streakDays,
   level,
   xp,
+  tutorMode,
+  onLanguageChange,
   onCodeChange,
+  onRecordSubmission,
+  onAskTutor,
   onBackToMap,
   onBackToPattern,
   onProblemSolved,
@@ -37,7 +74,8 @@ export function ProblemEditorView({
   onHintUsed,
   onFailedRunCountChange,
 }: ProblemEditorViewProps) {
-  const initialCode = savedCode ?? problem.starterCode;
+  const initialCode =
+    savedCodeByLang[language] ?? getStarterCodeForLanguage(problem, language);
   const [code, setCode] = useState(initialCode);
   const [caseResults, setCaseResults] = useState<CaseResult[]>(() =>
     problem.testCases.map((tc) => ({
@@ -50,11 +88,13 @@ export function ProblemEditorView({
   );
   const [selectedCaseId, setSelectedCaseId] = useState<number | null>(null);
   const [compileError, setCompileError] = useState<string | null>(null);
-  const [openedHints, setOpenedHints] = useState<boolean[]>([true, true]);
+  const [openedHints, setOpenedHints] = useState<boolean[]>([false, false]);
+  const [whyOpen, setWhyOpen] = useState(true);
   const [pseudocodeRevealed, setPseudocodeRevealed] = useState(false);
   const [failedRuns, setFailedRuns] = useState(0);
   const [solutionLoaded, setSolutionLoaded] = useState(false);
   const [submitBanner, setSubmitBanner] = useState<string | null>(null);
+  const [judgeProvider, setJudgeProvider] = useState<string | null>(null);
   const [customMode, setCustomMode] = useState(false);
   const [customArgsRaw, setCustomArgsRaw] = useState(() =>
     problem.testCases[0]?.args.map((a) => JSON.stringify(a)).join(', ') ?? '',
@@ -66,8 +106,26 @@ export function ProblemEditorView({
     runtimeMs: number;
     error?: string;
   } | null>(null);
+  const [tutorQuery, setTutorQuery] = useState('');
+  const [tutorReply, setTutorReply] = useState<ChatMessage | null>(null);
+  const [tutorLoading, setTutorLoading] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
   const runEpochRef = useRef(0);
+
+  const visibleCases = useMemo(
+    () => problem.testCases.filter((tc) => !tc.hidden),
+    [problem.testCases],
+  );
+  const hiddenCases = useMemo(
+    () => problem.testCases.filter((tc) => tc.hidden),
+    [problem.testCases],
+  );
+
+  useEffect(() => {
+    setCode(savedCodeByLang[language] ?? getStarterCodeForLanguage(problem, language));
+    setCompileError(null);
+    setSubmitBanner(null);
+  }, [language, problem, savedCodeByLang]);
 
   useEffect(() => {
     return () => {
@@ -75,14 +133,13 @@ export function ProblemEditorView({
     };
   }, []);
 
-  // Notify parent when failedRuns reaches unlock threshold without calling setState during render/updater
   useEffect(() => {
     onFailedRunCountChange(failedRuns);
   }, [failedRuns, onFailedRunCountChange]);
 
   const updateCode = (next: string) => {
     setCode(next);
-    onCodeChange(problem.id, next);
+    onCodeChange(problem.id, language, next);
   };
 
   const solutionUnlocked = failedRuns >= 3;
@@ -91,7 +148,16 @@ export function ProblemEditorView({
     (pseudocodeRevealed ? 1 : 0) +
     (solutionLoaded ? 1 : 0);
 
-  const allCasesPassed = caseResults.length > 0 && caseResults.every((c) => c.status === 'pass');
+  const allCasesPassed =
+    caseResults.length > 0 && caseResults.every((c) => c.status === 'pass');
+
+  const hiddenResults = hiddenCases.map(
+    (hc) => caseResults.find((r) => r.id === hc.id) ?? { id: hc.id, status: 'idle' as const },
+  );
+  const hiddenPassedCount = hiddenResults.filter((r) => r.status === 'pass').length;
+  const hiddenAnyRun = hiddenResults.some((r) => r.status !== 'idle');
+  const hiddenAllPassed =
+    hiddenCases.length > 0 && hiddenResults.every((r) => r.status === 'pass');
 
   const lines = code.split('\n');
   const lineNumbers = lines.map((_, idx) => idx + 1).join('\n');
@@ -115,10 +181,50 @@ export function ProblemEditorView({
 
   const handleLoadSolution = () => {
     if (!solutionUnlocked) return;
-    updateCode(problem.solutionCode);
+    if (language !== 'javascript') {
+      onLanguageChange('javascript');
+    }
+    onCodeChange(problem.id, 'javascript', problem.solutionCode);
+    setCode(problem.solutionCode);
     setSolutionLoaded(true);
     setCompileError(null);
   };
+
+  const executeRemoteSuite = useCallback(
+    async (includeHidden: boolean): Promise<SuiteEvaluationResult & { provider?: string }> => {
+      try {
+        const res = await fetch('/api/execute', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            problemId: problem.id,
+            language,
+            code,
+            includeHidden,
+          }),
+        });
+        if (!res.ok) {
+          throw new Error(`Judge HTTP ${res.status}`);
+        }
+        return (await res.json()) as SuiteEvaluationResult & { provider?: string };
+      } catch (err) {
+        const targetCases = includeHidden ? problem.testCases : visibleCases;
+        return {
+          allPassed: false,
+          compileError: `Could not reach /api/execute (${err instanceof Error ? err.message : 'network error'}). Deploy to Vercel or run JavaScript locally in Web Worker.`,
+          results: targetCases.map((tc) => ({
+            id: tc.id,
+            status: 'fail',
+            actualDisplay: 'Offline',
+            logs: [],
+            runtimeMs: 0,
+            error: 'Remote judge unreachable',
+          })),
+        };
+      }
+    },
+    [code, language, problem.id, problem.testCases, visibleCases],
+  );
 
   const handleRun = useCallback(async () => {
     if (isRunning) return false;
@@ -128,21 +234,73 @@ export function ProblemEditorView({
 
     try {
       if (customMode) {
-        const out = await runCustomInputInSandbox(code, problem.fnName, customArgsRaw);
+        let out: CustomEvaluationResult;
+        if (language === 'javascript') {
+          setJudgeProvider('web-worker');
+          out = await runCustomInputInSandbox(code, problem.fnName, customArgsRaw);
+        } else {
+          const res = await fetch('/api/execute', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              problemId: problem.id,
+              language,
+              code,
+              customRawArgs: customArgsRaw,
+            }),
+          }).catch(() => null);
+          if (!res || !res.ok) {
+            out = {
+              ok: false,
+              outputDisplay: '—',
+              logs: [],
+              runtimeMs: 0,
+              error: `Remote ${language.toUpperCase()} judge is offline in local dev without Vercel API server.`,
+            };
+          } else {
+            const payload = (await res.json()) as CustomEvaluationResult & { provider?: string };
+            setJudgeProvider(payload.provider ?? 'judge0');
+            out = payload;
+          }
+        }
         if (runEpochRef.current !== epoch) return false;
         setCustomResult(out);
         return out.ok;
       }
 
-      const outcome = await runSolutionCodeInSandbox(
-        code,
-        problem.fnName,
-        problem.testCases,
-        problem.compareMode ?? 'exact',
-      );
+      let outcome: SuiteEvaluationResult;
+      if (language === 'javascript') {
+        setJudgeProvider('web-worker');
+        outcome = await runSolutionCodeInSandbox(
+          code,
+          problem.fnName,
+          visibleCases,
+          problem.compareMode ?? 'exact',
+        );
+      } else {
+        const remote = await executeRemoteSuite(false);
+        setJudgeProvider(remote.provider ?? 'judge0');
+        outcome = remote;
+      }
+
       if (runEpochRef.current !== epoch) return false;
 
-      setCaseResults(outcome.results);
+      // Merge visible results while keeping hidden cases idle until Submit
+      setCaseResults((prev) =>
+        problem.testCases.map((tc) => {
+          const found = outcome.results.find((r) => r.id === tc.id);
+          if (found) return found;
+          return (
+            prev.find((r) => r.id === tc.id) ?? {
+              id: tc.id,
+              status: 'idle',
+              actualDisplay: '—',
+              logs: [],
+              runtimeMs: 0,
+            }
+          );
+        }),
+      );
       setCompileError(outcome.compileError ?? null);
 
       if (!outcome.allPassed) {
@@ -162,10 +320,14 @@ export function ProblemEditorView({
     code,
     customArgsRaw,
     customMode,
+    executeRemoteSuite,
     isRunning,
+    language,
     problem.compareMode,
     problem.fnName,
+    problem.id,
     problem.testCases,
+    visibleCases,
   ]);
 
   const handleSubmit = useCallback(async () => {
@@ -175,16 +337,37 @@ export function ProblemEditorView({
     setCustomMode(false);
 
     try {
-      const outcome = await runSolutionCodeInSandbox(
-        code,
-        problem.fnName,
-        problem.testCases,
-        problem.compareMode ?? 'exact',
-      );
+      let outcome: SuiteEvaluationResult;
+      if (language === 'javascript') {
+        setJudgeProvider('web-worker');
+        outcome = await runSolutionCodeInSandbox(
+          code,
+          problem.fnName,
+          problem.testCases,
+          problem.compareMode ?? 'exact',
+        );
+      } else {
+        const remote = await executeRemoteSuite(true);
+        setJudgeProvider(remote.provider ?? 'judge0');
+        outcome = remote;
+      }
+
       if (runEpochRef.current !== epoch) return;
 
       setCaseResults(outcome.results);
       setCompileError(outcome.compileError ?? null);
+
+      const passedCount = outcome.results.filter((r) => r.status === 'pass').length;
+      const totalRuntime = outcome.results.reduce((acc, r) => acc + r.runtimeMs, 0);
+      const verdict = outcome.allPassed
+        ? 'accepted'
+        : outcome.timedOut
+          ? 'tle'
+          : outcome.compileError
+            ? 'runtime_error'
+            : 'wrong_answer';
+
+      onRecordSubmission(verdict, passedCount, problem.testCases.length, totalRuntime, language);
 
       if (outcome.allPassed) {
         setSelectedCaseId(outcome.results[0]?.id ?? null);
@@ -192,14 +375,23 @@ export function ProblemEditorView({
         onProblemSolved(problem.id, alreadySolved ? 0 : problem.xpReward);
         setSubmitBanner(
           alreadySolved
-            ? 'All test cases passed! Solution verified.'
-            : `Accepted! +${problem.xpReward} XP earned.`,
+            ? `All ${problem.testCases.length} test cases (including ${hiddenCases.length} hidden) passed!`
+            : `Accepted across all ${problem.testCases.length} cases (+${hiddenCases.length} hidden)! +${problem.xpReward} XP earned.`,
         );
       } else {
         setFailedRuns((prev) => prev + 1);
-        const firstFail = outcome.results.find((r) => r.status === 'fail');
-        if (firstFail) setSelectedCaseId(firstFail.id);
-        setSubmitBanner('Some test cases failed. Check the failing case below.');
+        const firstVisibleFail = outcome.results.find((r) => {
+          const tc = problem.testCases.find((c) => c.id === r.id);
+          return r.status === 'fail' && !tc?.hidden;
+        });
+        if (firstVisibleFail) {
+          setSelectedCaseId(firstVisibleFail.id);
+        }
+        setSubmitBanner(
+          hiddenCases.length > 0
+            ? `Passed ${passedCount}/${problem.testCases.length} cases (including hidden suite). Inspect failing logic below.`
+            : 'Some test cases failed. Check the failing case below.',
+        );
       }
     } finally {
       if (runEpochRef.current === epoch) {
@@ -208,8 +400,12 @@ export function ProblemEditorView({
     }
   }, [
     code,
+    executeRemoteSuite,
+    hiddenCases.length,
     isRunning,
+    language,
     onProblemSolved,
+    onRecordSubmission,
     problem.compareMode,
     problem.fnName,
     problem.id,
@@ -217,6 +413,42 @@ export function ProblemEditorView({
     problem.testCases,
     problem.xpReward,
   ]);
+
+  const handleSendTutorNudge = async (questionText: string) => {
+    const q = questionText.trim();
+    if (!q || tutorLoading) return;
+    setTutorLoading(true);
+    const firstFail = caseResults.find((r) => r.status === 'fail');
+    const failingTc = firstFail
+      ? problem.testCases.find((tc) => tc.id === firstFail.id && !tc.hidden)
+      : undefined;
+
+    try {
+      const reply = await onAskTutor(q, {
+        code,
+        language,
+        failingCase:
+          failingTc && firstFail
+            ? {
+                label: failingTc.label,
+                inputDisplay: failingTc.inputDisplay,
+                expectedDisplay: failingTc.expectedDisplay,
+                actualDisplay: firstFail.actualDisplay,
+                error: firstFail.error,
+              }
+            : undefined,
+      });
+      setTutorReply(reply);
+      setTutorQuery('');
+    } finally {
+      setTutorLoading(false);
+    }
+  };
+
+  const handleTutorFormSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    void handleSendTutorNudge(tutorQuery);
+  };
 
   const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -344,15 +576,77 @@ export function ProblemEditorView({
             ))}
           </div>
 
-          {/* AI Hints */}
+          {/* Why This Pattern */}
+          <div className="rounded-[14px] border border-[#00F0FF40] bg-[#00F0FF0D] px-4 py-3">
+            <button
+              type="button"
+              onClick={() => setWhyOpen((prev) => !prev)}
+              className="flex w-full cursor-pointer items-center justify-between text-left"
+            >
+              <span className="font-mono text-[11px] font-semibold tracking-[0.12em] text-[#00F0FF]">
+                WHY THIS PATTERN · {problem.patternName.toUpperCase()}
+              </span>
+              <span className="font-mono text-[11px] text-[#00F0FF]">
+                {whyOpen ? 'HIDE' : 'SHOW'}
+              </span>
+            </button>
+            {whyOpen && (
+              <p className="mt-2 text-[13px] leading-5 text-[#D7D7E8]">{problem.whyPattern}</p>
+            )}
+          </div>
+
+          {/* AI Hints & Live Gemini Tutor */}
           <div className="mt-auto flex flex-col gap-[10px] pt-2">
             <div className="flex items-center justify-between">
               <span className="font-mono text-[12px] leading-4 tracking-[0.1em] text-[#9A9AB5]">
-                AI HINTS
+                AI HINTS &amp; TUTOR
               </span>
               <span className="font-mono text-[11px] leading-[14px] text-[#9A9AB5]">
                 {Math.min(4, usedHintsCount)} of 4 used
               </span>
+            </div>
+
+            <div className="flex flex-col gap-2 rounded-[14px] border border-[#FFFFFF17] bg-[#0A0A12] p-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] tracking-[0.1em] text-[#00F0FF]">
+                  {tutorMode === 'gemini' ? 'GEMINI 4 AI TUTOR' : 'CONTEXTUAL TUTOR'}
+                </span>
+                <button
+                  type="button"
+                  disabled={tutorLoading}
+                  onClick={() =>
+                    void handleSendTutorNudge(
+                      'Check my current code and give me a pattern nudge without spoiling the full answer.',
+                    )
+                  }
+                  className="cursor-pointer rounded-full border border-[#00F0FF66] bg-[#00F0FF14] px-2.5 py-0.5 font-mono text-[10px] font-semibold text-[#00F0FF] hover:bg-[#00F0FF24] disabled:opacity-50"
+                >
+                  {tutorLoading ? 'Thinking...' : 'Nudge me on my code'}
+                </button>
+              </div>
+
+              {tutorReply && (
+                <div className="rounded-[10px] bg-[#FFFFFF0A] px-3 py-2 text-[13px] leading-5 text-[#F2F2FA]">
+                  {tutorReply.text}
+                </div>
+              )}
+
+              <form onSubmit={handleTutorFormSubmit} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={tutorQuery}
+                  onChange={(e) => setTutorQuery(e.target.value)}
+                  placeholder="Ask why your code fails or what invariant to maintain..."
+                  className="min-w-0 flex-1 rounded-[8px] border border-[#FFFFFF17] bg-[#07070D] px-2.5 py-1.5 text-[12px] text-[#F2F2FA] placeholder:text-[#5C5C78] focus:border-[#00F0FF66] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={tutorLoading || !tutorQuery.trim()}
+                  className="cursor-pointer rounded-[8px] bg-[#00F0FF] px-3 py-1.5 font-mono text-[11px] font-semibold text-[#07070D] disabled:opacity-40"
+                >
+                  Ask
+                </button>
+              </form>
             </div>
 
             {problem.hints.map((hint, idx) => {
@@ -433,12 +727,12 @@ export function ProblemEditorView({
 
         {/* Editor Panel */}
         <section className="flex min-h-[520px] min-w-0 flex-1 flex-col overflow-hidden rounded-[20px] border border-[#FFFFFF17] bg-[#FFFFFF0A]">
-          {/* Editor Tabs */}
-          <div className="flex items-center justify-between border-b border-[#FFFFFF17] px-5 py-3">
+          {/* Editor Tabs & Language Switcher */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#FFFFFF17] px-5 py-3">
             <div className="flex items-center gap-2">
               <div className="rounded-[8px] bg-[#00F0FF1F] px-3 py-1.5">
                 <span className="font-mono text-[13px] leading-4 text-[#00F0FF]">
-                  solution.js
+                  {LANGUAGE_META[language].fileName}
                 </span>
               </div>
               <button
@@ -452,15 +746,43 @@ export function ProblemEditorView({
               >
                 Custom input
               </button>
+              {judgeProvider && (
+                <span className="hidden rounded-full border border-[#FFFFFF17] px-2 py-0.5 font-mono text-[10px] text-[#9A9AB5] md:inline">
+                  {judgeProvider}
+                </span>
+              )}
             </div>
-            <div className="flex items-center gap-3">
-              <span className="hidden font-mono text-[11px] text-[#9A9AB5]/70 sm:inline">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div
+                role="group"
+                aria-label="Programming language"
+                className="flex items-center rounded-full border border-[#FFFFFF17] bg-[#0A0A12] p-0.5"
+              >
+                {(Object.keys(LANGUAGE_META) as SupportedLanguage[]).map((langKey) => {
+                  const active = langKey === language;
+                  return (
+                    <button
+                      key={langKey}
+                      type="button"
+                      onClick={() => onLanguageChange(langKey)}
+                      className={`cursor-pointer rounded-full px-2.5 py-1 font-mono text-[11px] transition-colors ${
+                        active
+                          ? 'bg-[#00F0FF24] font-semibold text-[#00F0FF]'
+                          : 'text-[#9A9AB5] hover:text-[#F2F2FA]'
+                      }`}
+                    >
+                      {LANGUAGE_META[langKey].label}
+                    </button>
+                  );
+                })}
+              </div>
+              <span className="hidden font-mono text-[11px] text-[#9A9AB5]/70 xl:inline">
                 Ctrl+Enter Run
               </span>
               <button
                 type="button"
                 onClick={() => {
-                  updateCode(problem.starterCode);
+                  updateCode(getStarterCodeForLanguage(problem, language));
                   setCompileError(null);
                   setSubmitBanner(null);
                 }}
@@ -468,9 +790,6 @@ export function ProblemEditorView({
               >
                 Reset
               </button>
-              <span className="font-mono text-[12px] leading-4 text-[#9A9AB5]">
-                JavaScript
-              </span>
             </div>
           </div>
 
@@ -483,7 +802,7 @@ export function ProblemEditorView({
               {lineNumbers}
             </pre>
             <textarea
-              aria-label="JavaScript solution editor"
+              aria-label={`${LANGUAGE_META[language].label} solution editor`}
               value={code}
               onChange={(e) => updateCode(e.target.value)}
               onKeyDown={handleEditorKeyDown}
@@ -603,7 +922,7 @@ export function ProblemEditorView({
           {/* Test Footer */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#FFFFFF17] px-5 py-4">
             <div className="flex flex-wrap items-center gap-2">
-              {problem.testCases.map((tc) => {
+              {visibleCases.map((tc) => {
                 const res = caseResults.find((r) => r.id === tc.id);
                 const status: CaseStatus = res?.status ?? 'idle';
                 const isSelected = !customMode && selectedCaseId === tc.id;
@@ -634,6 +953,23 @@ export function ProblemEditorView({
                   </button>
                 );
               })}
+
+              {hiddenCases.length > 0 && (
+                <span
+                  title="Evaluated on Submit — inputs & outputs stay private"
+                  className={`rounded-full border px-3 py-1.5 font-mono text-[12px] leading-4 ${
+                    !hiddenAnyRun
+                      ? 'border-[#FFFFFF17] text-[#9A9AB5]'
+                      : hiddenAllPassed
+                        ? 'border-[#3DDC9766] bg-[#3DDC9714] text-[#3DDC97]'
+                        : 'border-[#FF6B7A66] bg-[#FF6B7A14] text-[#FF6B7A]'
+                  }`}
+                >
+                  {hiddenAnyRun
+                    ? `Hidden ${hiddenPassedCount}/${hiddenCases.length} ${hiddenAllPassed ? '✓' : '✗'}`
+                    : `${hiddenCases.length} Hidden`}
+                </span>
+              )}
             </div>
 
             <div className="flex items-center gap-[10px]">

@@ -5,6 +5,26 @@ export type Difficulty = 'E' | 'M' | 'H';
 export type PatternStatus = 'done' | 'in_progress' | 'locked';
 export type ProblemStatus = 'solved' | 'resume' | 'unsolved';
 export type CaseStatus = 'idle' | 'pass' | 'fail';
+export type SupportedLanguage = 'javascript' | 'python' | 'cpp' | 'java';
+
+export type ParamType =
+  | 'int'
+  | 'float'
+  | 'bool'
+  | 'string'
+  | 'int[]'
+  | 'string[]'
+  | 'int[][]'
+  | 'string[][]';
+
+export type ReturnType =
+  | 'int'
+  | 'float'
+  | 'bool'
+  | 'string'
+  | 'int[]'
+  | 'int[][]'
+  | 'string[][]';
 
 export interface TestCase {
   id: number;
@@ -13,6 +33,7 @@ export interface TestCase {
   inputDisplay: string;
   expected: unknown;
   expectedDisplay: string;
+  hidden?: boolean;
   initialStatus?: CaseStatus;
 }
 
@@ -26,12 +47,17 @@ export interface Problem {
   status: ProblemStatus;
   tags: string[];
   description: string;
+  whyPattern: string;
   examples: { title: string; text: string }[];
   hints: string[];
   pseudocode: string;
   fnName: string;
+  paramNames?: string[];
+  paramTypes?: ParamType[];
+  returnType?: ReturnType;
   starterCode: string;
   solutionCode: string;
+  starterByLang?: Partial<Record<SupportedLanguage, string>>;
   testCases: TestCase[];
   xpReward: number;
   compareMode?: 'exact' | 'unordered-nested' | 'unordered-groups';
@@ -78,16 +104,32 @@ export interface ChatMessage {
   id: string;
   sender: 'user' | 'ai';
   text: string;
+  source?: 'gemini' | 'rule-based';
   codeBlock?: string;
 }
 
 export interface LeaderboardEntry {
+  id?: string;
   rank: number;
   name: string;
+  username?: string;
   solved: number;
   streakDays: number;
   xp: number;
   isYou?: boolean;
   isFriend?: boolean;
   avatarGradient?: string;
+}
+
+export interface UserProfile {
+  id: string;
+  username: string;
+  displayName: string;
+  email?: string;
+  avatarGradient: string;
+  xp: number;
+  weeklyXp: number;
+  solvedCount: number;
+  streakDays: number;
+  hintsUsed: number;
 }

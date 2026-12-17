@@ -8,9 +8,13 @@ interface PatternMapViewProps {
   selectedPatternId: string;
   streakDays: number;
   totalSolved: number;
+  totalProblemsCount: number;
   totalHintsUsed: number;
   fullSolutionUnlocked: boolean;
   chatMessages: ChatMessage[];
+  tutorMode: 'gemini' | 'rule-based';
+  tutorBusy?: boolean;
+  userDisplayName?: string;
   onSendChat: (text: string) => void;
   onSelectPattern: (patternId: string) => void;
   onResumePattern: (patternId: string) => void;
@@ -43,9 +47,13 @@ export function PatternMapView({
   selectedPatternId,
   streakDays,
   totalSolved,
+  totalProblemsCount,
   totalHintsUsed,
   fullSolutionUnlocked,
   chatMessages,
+  tutorMode,
+  tutorBusy = false,
+  userDisplayName,
   onSendChat,
   onSelectPattern,
   onResumePattern,
@@ -75,7 +83,7 @@ export function PatternMapView({
   const circumference = 2 * Math.PI * 44;
   const streakDash = Math.min(circumference, (streakDays / streakGoal) * circumference);
 
-  const solvedDeltaToday = Math.max(0, totalSolved - 42);
+  const solvedDeltaToday = Math.max(0, totalSolved - 13);
   const weeklyBars = INITIAL_WEEKLY_BARS.map((bar, idx) =>
     idx === 5
       ? {
@@ -114,7 +122,9 @@ export function PatternMapView({
         {/* Hero Card */}
         <section className="flex flex-col gap-[18px] rounded-[20px] border border-[#FFFFFF17] bg-[#FFFFFF0A] p-7">
           <div className="font-mono text-[12px] font-medium leading-4 tracking-[0.12em] text-[#00F0FF]">
-            WELCOME BACK, NAWAZISH
+            {userDisplayName
+              ? `WELCOME BACK, ${userDisplayName.toUpperCase()}`
+              : `${patterns.length} PATTERNS · ${totalProblemsCount} PROBLEMS`}
           </div>
           <h1 className="pf-gradient-text text-[40px] font-bold leading-[44px] tracking-[-0.03em]">
             Pattern pehchano, phir solve karo.
@@ -122,7 +132,7 @@ export function PatternMapView({
           <p className="text-[15px] leading-[22px] text-[#9A9AB5]">
             Next up: {activePattern.name}.{' '}
             {remainingInActive > 0
-              ? `${remainingInActive} problems left to unlock Two Pointers mastery.`
+              ? `${remainingInActive} problems left in ${activePattern.name}.`
               : `${activePattern.name} mastered — next tier unlocked!`}
           </p>
           <button
@@ -223,6 +233,9 @@ export function PatternMapView({
             <div className="flex flex-1 flex-col gap-1 rounded-[14px] border border-[#FFFFFF17] p-[14px]">
               <span className="font-mono text-[24px] font-bold leading-[30px] text-[#F2F2FA]">
                 {totalSolved}
+                <span className="text-[13px] font-normal text-[#9A9AB5]">
+                  /{totalProblemsCount}
+                </span>
               </span>
               <span className="font-mono text-[11px] leading-[14px] tracking-[0.08em] text-[#9A9AB5]">
                 SOLVED
@@ -406,10 +419,18 @@ export function PatternMapView({
               AI tutor
             </h2>
             <span
-              title="Rule-based pattern coach (simulated demo responses)"
-              className="rounded-full border border-[#00F0FF66] px-[10px] py-1 font-mono text-[11px] leading-[14px] text-[#00F0FF]"
+              title={
+                tutorMode === 'gemini'
+                  ? 'Live Gemini 4 AI Tutor'
+                  : 'Pattern-aware rule-based coach (add GEMINI_API_KEY on Vercel for Gemini 4)'
+              }
+              className={`rounded-full border px-[10px] py-1 font-mono text-[11px] leading-[14px] ${
+                tutorMode === 'gemini'
+                  ? 'border-[#38E58D66] bg-[#38E58D14] text-[#38E58D]'
+                  : 'border-[#00F0FF66] text-[#00F0FF]'
+              }`}
             >
-              RULE-BASED
+              {tutorBusy ? 'THINKING...' : tutorMode === 'gemini' ? 'GEMINI 4' : 'RULE-BASED'}
             </span>
           </div>
 
