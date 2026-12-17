@@ -13,6 +13,7 @@ interface TutorRequestBody {
     whyPattern?: string;
   };
   language?: string;
+  explanationLang?: 'en' | 'hinglish';
   code?: string;
   failingCase?: {
     label?: string;
@@ -79,9 +80,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       .filter(Boolean)
       .join('\n\n');
 
+    const langStyle =
+      body.explanationLang === 'hinglish'
+        ? 'Language style: Reply in natural Indian-developer Hinglish (mix conversational Hindi + English DSA terms naturally, like "Bhai, yahan single if ki jagah while loop lagega").'
+        : 'Language style: Reply in crisp, direct English.';
+
     const interaction = await ai.interactions.create({
       model: 'gemini-4-hydrogen',
-      system_instruction: SYSTEM_INSTRUCTION,
+      system_instruction: `${SYSTEM_INSTRUCTION}\n${langStyle}`,
       input: promptInput,
       store: false,
     });

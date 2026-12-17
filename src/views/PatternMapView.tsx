@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ChatMessage, PatternNode, Problem } from '../types';
 import { INITIAL_WEEKLY_BARS, PATTERN_EDGES } from '../data/patternForgeData';
+import type {
+  ChatMessage,
+  ExplanationLang,
+  PatternAccuracyStats,
+  PatternNode,
+  Problem,
+  SpacedReviewEntry,
+} from '../types';
+import { getUiCopy } from '../utils/hinglish';
+import { getAccuracyPercentage } from '../utils/patternRecognition';
 
 interface PatternMapViewProps {
   patterns: PatternNode[];
@@ -15,6 +24,10 @@ interface PatternMapViewProps {
   tutorMode: 'gemini' | 'rule-based';
   tutorBusy?: boolean;
   userDisplayName?: string;
+  explanationLang: ExplanationLang;
+  accuracyStats: PatternAccuracyStats;
+  dueReviews: SpacedReviewEntry[];
+  onStartPatternDrill: () => void;
   onSendChat: (text: string) => void;
   onSelectPattern: (patternId: string) => void;
   onResumePattern: (patternId: string) => void;
@@ -44,6 +57,7 @@ const EDGE_PATHS: { key: string; from: string; to: string; d: string }[] = [
 
 export function PatternMapView({
   patterns,
+  problems,
   selectedPatternId,
   streakDays,
   totalSolved,
@@ -54,6 +68,10 @@ export function PatternMapView({
   tutorMode,
   tutorBusy = false,
   userDisplayName,
+  explanationLang,
+  accuracyStats,
+  dueReviews,
+  onStartPatternDrill,
   onSendChat,
   onSelectPattern,
   onResumePattern,
@@ -65,6 +83,11 @@ export function PatternMapView({
   const [lockedNotice, setLockedNotice] = useState<string | null>(null);
   const [hoveredBarIdx, setHoveredBarIdx] = useState<number | null>(null);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const copy = getUiCopy(explanationLang);
+  const accuracyPct = getAccuracyPercentage(accuracyStats);
+  const nextDueProblem = dueReviews[0]
+    ? problems.find((p) => p.id === dueReviews[0].problemId) ?? null
+    : null;
 
   useEffect(() => {
     const el = chatScrollRef.current;
@@ -127,7 +150,7 @@ export function PatternMapView({
               : `${patterns.length} PATTERNS · ${totalProblemsCount} PROBLEMS`}
           </div>
           <h1 className="pf-gradient-text text-[40px] font-bold leading-[44px] tracking-[-0.03em]">
-            Pattern pehchano, phir solve karo.
+            {copy.heroHeadline}
           </h1>
           <p className="text-[15px] leading-[22px] text-[#9A9AB5]">
             Next up: {activePattern.name}.{' '}
@@ -135,13 +158,22 @@ export function PatternMapView({
               ? `${remainingInActive} problems left in ${activePattern.name}.`
               : `${activePattern.name} mastered — next tier unlocked!`}
           </p>
-          <button
-            type="button"
-            onClick={() => onResumePattern(activePattern.id)}
-            className="pf-btn-cyan cursor-pointer self-start rounded-[12px] px-[26px] py-[13px] font-sans text-[15px] font-bold leading-[18px]"
-          >
-            Resume {activePattern.name}
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => onResumePattern(activePattern.id)}
+              className="pf-btn-cyan cursor-pointer rounded-[12px] px-[22px] py-[13px] font-sans text-[15px] font-bold leading-[18px]"
+            >
+              Resume {activePattern.name}
+            </button>
+            <button
+              type="button"
+              onClick={onStartPatternDrill}
+              className="cursor-pointer rounded-[12px] border border-[#FF3DCB66] bg-[#FF3DCB14] px-4 py-[13px] font-mono text-[12px] font-semibold leading-[18px] text-[#FF3DCB] transition-colors hover:bg-[#FF3DCB24]"
+            >
+              Pattern Drill{accuracyStats.attempts > 0 ? ` · ${accuracyPct}%` : ''}
+            </button>
+          </div>
         </section>
 
         {/* Streak Card */}
@@ -251,13 +283,33 @@ export function PatternMapView({
             </div>
             <div className="flex flex-1 flex-col gap-1 rounded-[14px] border border-[#FFFFFF17] p-[14px]">
               <span className="font-mono text-[24px] font-bold leading-[30px] text-[#F2F2FA]">
-                18m
+                {accuracyStats.attempts > 0 ? `${accuracyPct}%` : '—'}
               </span>
               <span className="font-mono text-[11px] leading-[14px] tracking-[0.08em] text-[#9A9AB5]">
-                AVG TIME
+                RECOG. ACC
               </span>
             </div>
           </div>
+
+          {nextDueProblem && (
+            <button
+              type="button"
+              onClick={() => onOpenProblem(nextDueProblem.id)}
+              className="flex cursor-pointer items-center justify-between gap-3 rounded-[14px] border border-[#FFB02055] bg-[#FFB02010] px-4 py-3 text-left transition-colors hover:border-[#FFB020]"
+            >
+              <div className="flex min-w-0 flex-col gap-0.5">
+                <span className="font-mono text-[10px] font-semibold tracking-[0.1em] text-[#FFB020]">
+                  SPACED REVIEW · {dueReviews.length} DUE NOW
+                </span>
+                <span className="truncate text-[13px] font-semibold text-[#F2F2FA]">
+                  {nextDueProblem.title}
+                </span>
+              </div>
+              <span className="shrink-0 font-mono text-[11px] font-semibold text-[#FFB020]">
+                Review →
+              </span>
+            </button>
+          )}
         </section>
       </div>
 

@@ -19,6 +19,7 @@ export const PATTERN_NODES: PatternNode[] = [
     name: 'Arrays',
     numberLabel: 'PATTERN 01 · ARRAYS',
     subtitle: 'Traversal, prefix sums, aur in-place swaps. Sabse pehli neev yahi se banti hai.',
+    subtitleEn: 'Linear scans, prefix sums, intervals, and in-place swaps. Your core algorithmic foundation.',
     status: 'done',
     prerequisites: [],
     totalProblems: ARRAYS_PROBLEMS.length,
@@ -27,11 +28,18 @@ export const PATTERN_NODES: PatternNode[] = [
     totalHints: 10,
     timeTodayMin: 18,
     focusTip: 'Prefix sum array bana ke O(1) mein subarray sum nikalna seekho — nested loops ki zaroorat khatam.',
+    focusTipEn: 'Build a prefix sum array to answer range queries in O(1) — eliminating nested O(n²) loops.',
     guideSummary: 'Linear scan aur prefix accumulation se O(n²) brute-force ko O(n) mein convert karo.',
+    guideSummaryEn: 'Turn O(n²) brute-force scans into O(n) solutions via prefix accumulation and running state.',
     guideSteps: [
       'Prefix array `pref[i]` mein index 0..i-1 ka running sum store karo.',
       'Kisi bhi range `[l, r]` ka sum `pref[r + 1] - pref[l]` se instant milta hai.',
       'In-place problems mein write pointer aur read pointer alag rakho.',
+    ],
+    guideStepsEn: [
+      'Store running sums up to index i-1 inside `pref[i]`.',
+      'Compute any subarray sum `[l, r]` in O(1) via `pref[r + 1] - pref[l]`.',
+      'Keep separate read and write cursors for in-place compaction.',
     ],
     templateCode: `function buildPrefixSum(nums) {
   const pref = new Array(nums.length + 1).fill(0);
@@ -61,6 +69,7 @@ export const PATTERN_NODES: PatternNode[] = [
     name: 'Hashing',
     numberLabel: 'PATTERN 02 · HASHING',
     subtitle: 'Map aur Set se O(1) lookup. Complement dhoondhna ho ya frequency count karna ho.',
+    subtitleEn: 'Constant-time complement lookups and frequency maps using HashMap and HashSet.',
     status: 'done',
     prerequisites: ['arrays'],
     totalProblems: HASHING_PROBLEMS.length,
@@ -69,11 +78,18 @@ export const PATTERN_NODES: PatternNode[] = [
     totalHints: 10,
     timeTodayMin: 14,
     focusTip: 'Har baar array scan karne se pehle socho: kya main `seen` Map mein complement O(1) mein lookup kar sakta hoon?',
+    focusTipEn: 'Before writing nested loops, ask: can a `seen` HashMap answer complement lookups in O(1)?',
     guideSummary: 'HashMap aur HashSet se membership check aur frequency counting ko constant time mein lao.',
+    guideSummaryEn: 'Compress membership checks and frequency counting from O(n) scans down to O(1) lookups.',
     guideSteps: [
       'Key-value pair decide karo: value -> index ya element -> frequency.',
       'Check pehle karo, insert baad mein — taaki same element khud se match na ho.',
       'Grouping problems mein canonical key (jaise sorted string) use karo.',
+    ],
+    guideStepsEn: [
+      'Pick your mapping carefully: value -> index or token -> frequency.',
+      'Check for the complement before inserting so an element never matches itself.',
+      'Use a canonical signature (e.g., sorted string) for grouping problems.',
     ],
     templateCode: `function twoSumPattern(nums, target) {
   const seen = new Map();
@@ -102,6 +118,7 @@ export const PATTERN_NODES: PatternNode[] = [
     name: 'Two Pointers',
     numberLabel: 'PATTERN 04 · TWO POINTERS',
     subtitle: 'Do pointers, sorted array ya palindrome check. Left aur right ko smartly converge karo.',
+    subtitleEn: 'Converging left/right cursors on sorted arrays, palindromes, and partitions in O(1) extra space.',
     status: 'done',
     prerequisites: ['arrays'],
     totalProblems: TWO_POINTERS_PROBLEMS.length,
@@ -110,11 +127,18 @@ export const PATTERN_NODES: PatternNode[] = [
     totalHints: 10,
     timeTodayMin: 22,
     focusTip: 'Sorted array mein sum bada aaye to right ghatao, chhota aaye to left badhao — aur duplicates skip karna mat bhoolna.',
+    focusTipEn: 'On sorted pairs, shrink `right` when the sum exceeds target, advance `left` when too small, and skip duplicates.',
     guideSummary: 'Opposite ends ya slow-fast pointers se extra space ke bina pairs aur partitions solve karo.',
+    guideSummaryEn: 'Solve pair sums, triplets, and palindromes with converging pointers and O(1) space.',
     guideSteps: [
       'Input sorted nahi hai to pehle sort karne ka cost O(n log n) check karo.',
       '`left < right` loop mein sum compare karke ek pointer move karo.',
       '3Sum jaise problems mein duplicate values skip karne ke liye `while` check lagao.',
+    ],
+    guideStepsEn: [
+      'Check if sorting first (O(n log n)) unlocks monotonic pointer movement.',
+      'Compare state inside `while (left < right)` and move one boundary deterministically.',
+      'Skip duplicate values with inner `while` guards on multi-sum variants.',
     ],
     templateCode: `function twoPointers(nums, target) {
   let l = 0, r = nums.length - 1;
@@ -144,6 +168,7 @@ export const PATTERN_NODES: PatternNode[] = [
     name: 'Sliding Window',
     numberLabel: 'PATTERN 03 · SLIDING WINDOW',
     subtitle: 'Ek window, do pointers, ek pass. Pehle idea samjho, phir 15 questions solve karo.',
+    subtitleEn: 'One dynamic window, two moving boundaries, one linear O(n) pass across subarrays and substrings.',
     status: 'in_progress',
     prerequisites: ['hashing'],
     totalProblems: SLIDING_WINDOW_PROBLEMS.length,
@@ -152,11 +177,18 @@ export const PATTERN_NODES: PatternNode[] = [
     totalHints: 12,
     timeTodayMin: 54,
     focusTip: 'Window shrink karne ke liye while loop use karo, if nahi. Ek repeat aaya to left pointer tab tak badhao jab tak window valid na ho jaye.',
+    focusTipEn: 'Shrink the window using a `while` loop, never a single `if`. Advance `left` until the invariant holds again.',
     guideSummary: 'Contiguous subarray ya substring problems mein window expand aur shrink karke O(n) solution banao.',
+    guideSummaryEn: 'Maintain a valid contiguous window via incremental right-expansion and while-loop left-shrinking.',
     guideSteps: [
       'Right pointer har step pe aage badhao aur window state (`Set` ya `Map`) update karo.',
       'Jab window invalid ho jaye, `while` loop se left pointer aage badha ke valid banao.',
       'Har valid window ke baad `best = Math.max(best, right - left + 1)` update karo.',
+    ],
+    guideStepsEn: [
+      'Expand `right` on every step and update window state (`Set` or frequency `Map`).',
+      'Whenever the invariant breaks, shrink `left` in a `while` loop until valid again.',
+      'Update `best = Math.max(best, right - left + 1)` after restoring validity.',
     ],
     templateCode: `function slidingWindow(s) {
   const seen = new Set();
@@ -191,6 +223,7 @@ export const PATTERN_NODES: PatternNode[] = [
     name: 'Binary Search',
     numberLabel: 'PATTERN 05 · BINARY SEARCH',
     subtitle: 'Sorted space ko har step pe aadha karo. Search space arrays pe bhi aur answers pe bhi.',
+    subtitleEn: 'Halve sorted arrays or monotonic feasibility ranges to achieve O(log n) search.',
     status: 'done',
     prerequisites: ['two-pointers'],
     totalProblems: BINARY_SEARCH_PROBLEMS.length,
@@ -199,11 +232,18 @@ export const PATTERN_NODES: PatternNode[] = [
     totalHints: 8,
     timeTodayMin: 16,
     focusTip: 'Rotated sorted array mein pehle check karo kaunsa half sorted hai, phir decide karo target us half mein hai ya nahi.',
+    focusTipEn: 'In rotated sorted arrays, identify which half is sorted first, then test whether target lies inside that range.',
     guideSummary: 'Monotonic condition pe search space halve karke O(log n) lookup achieve karo.',
+    guideSummaryEn: 'Halve any sorted interval or monotonic predicate range to find exact boundaries in O(log n).',
     guideSteps: [
       'Boundaries `lo = 0`, `hi = nums.length - 1` aur `mid = lo + ((hi - lo) >> 1)` rakho.',
       'Rotated arrays mein `nums[lo] <= nums[mid]` se sorted half identify karo.',
       'Boundary conditions mein `<=` vs `<` aur return value carefully verify karo.',
+    ],
+    guideStepsEn: [
+      'Maintain `[lo, hi]` invariants and compute `mid = lo + ((hi - lo) >> 1)`.',
+      'On rotated arrays, detect the sorted half via `nums[lo] <= nums[mid]`.',
+      'Verify loop termination (`<=` vs `<`) for lower-bound vs exact lookup.',
     ],
     templateCode: `function binarySearch(nums, target) {
   let lo = 0, hi = nums.length - 1;
@@ -234,6 +274,7 @@ export const PATTERN_NODES: PatternNode[] = [
     name: 'Linked List',
     numberLabel: 'PATTERN 06 · LINKED LIST',
     subtitle: 'Slow-fast pointers, dummy head, aur in-place reversal.',
+    subtitleEn: 'Slow/fast pointers, dummy head nodes, and in-place pointer rewiring.',
     status: 'locked',
     prerequisites: ['sliding-window'],
     totalProblems: LINKED_LIST_PROBLEMS.length,
@@ -242,10 +283,16 @@ export const PATTERN_NODES: PatternNode[] = [
     totalHints: 10,
     timeTodayMin: 0,
     focusTip: 'Sliding Window ke saare problems complete karke Linked List unlock karo.',
+    focusTipEn: 'Master Sliding Window to unlock Linked List progression on the map — or practice anytime in Practice.',
     guideSummary: 'Dummy node aur pointer rewiring se cycles aur reversals handle karo.',
+    guideSummaryEn: 'Use dummy sentinel nodes and slow/fast pointers to handle cycles, splits, and reversals cleanly.',
     guideSteps: [
       'Edge cases (head removal) clean rakhne ke liye dummy node banao.',
       'Cycle aur middle node ke liye slow (1x) + fast (2x) pointer chalao.',
+    ],
+    guideStepsEn: [
+      'Prepend a dummy sentinel node when head deletions are possible.',
+      'Advance slow by 1 and fast by 2 to locate midpoints or detect cycles in O(1) space.',
     ],
     templateCode: `function reverseList(head) {
   const res = [];
@@ -271,6 +318,7 @@ export const PATTERN_NODES: PatternNode[] = [
     name: 'Stack',
     numberLabel: 'PATTERN 07 · STACK',
     subtitle: 'Monotonic stack, bracket matching, aur next greater element.',
+    subtitleEn: 'Monotonic stacks, expression evaluation, and balanced bracket matching.',
     status: 'locked',
     prerequisites: ['sliding-window', 'binary-search'],
     totalProblems: STACK_PROBLEMS.length,
@@ -279,10 +327,16 @@ export const PATTERN_NODES: PatternNode[] = [
     totalHints: 10,
     timeTodayMin: 0,
     focusTip: 'Sliding Window complete hone par Stack unlock hoga.',
+    focusTipEn: 'Complete Sliding Window and Binary Search to unlock Stack on the map — or jump straight in via Practice.',
     guideSummary: 'LIFO order aur monotonic invariant se nearest greater/smaller queries solve karo.',
+    guideSummaryEn: 'Keep a monotonic stack of indices to resolve nearest greater/smaller elements in O(n).',
     guideSteps: [
       'Stack mein values ke bajaye indices store karna zyada flexible hota hai.',
       'Jab current element stack top se condition break kare, pop karke answer fill karo.',
+    ],
+    guideStepsEn: [
+      'Push indices rather than raw values so distance/width calculations stay O(1).',
+      'Pop elements while the incoming element violates the stack monotonicity invariant.',
     ],
     templateCode: `function monotonicNextGreater(nums) {
   const res = new Array(nums.length).fill(-1);
@@ -313,6 +367,7 @@ export const PATTERN_NODES: PatternNode[] = [
     name: 'Trees',
     numberLabel: 'PATTERN 08 · TREES',
     subtitle: 'DFS recursion, BFS level-order, aur subtree state propagation.',
+    subtitleEn: 'DFS postorder/preorder recursion, BST bounds, and BFS level-order traversals.',
     status: 'locked',
     prerequisites: ['sliding-window', 'binary-search'],
     totalProblems: TREES_PROBLEMS.length,
@@ -321,8 +376,17 @@ export const PATTERN_NODES: PatternNode[] = [
     totalHints: 12,
     timeTodayMin: 0,
     focusTip: 'Sliding Window aur Binary Search ke baad Trees unlock hoga.',
+    focusTipEn: 'Define clean null base cases and return subtree aggregates upward cleanly.',
     guideSummary: 'Har node pe local work aur children se return value combine karo.',
-    guideSteps: ['Base case `if (!node) return ...` sabse pehle likho.'],
+    guideSummaryEn: 'Solve each subtree recursively and combine left/right return values at the current node.',
+    guideSteps: [
+      'Base case `if (!node) return ...` sabse pehle likho.',
+      'Top-down constraints (min/max bounds, remaining sum) parameters mein pass karo.',
+    ],
+    guideStepsEn: [
+      'Handle null base cases first before descending into left and right children.',
+      'Pass top-down constraints (e.g., BST min/max bounds) through recursive parameters.',
+    ],
     templateCode: `function maxDepth(tree) {
   const dfs = (i) => {
     if (i >= tree.length || tree[i] === -1) return 0;
@@ -340,6 +404,7 @@ export const PATTERN_NODES: PatternNode[] = [
     name: 'Graphs',
     numberLabel: 'PATTERN 09 · GRAPHS',
     subtitle: 'BFS shortest path, DFS components, topological sort.',
+    subtitleEn: 'Grid flood-fill DFS, multi-source BFS shortest paths, Union-Find, and Kahn topological sort.',
     status: 'locked',
     prerequisites: ['stack'],
     totalProblems: GRAPHS_PROBLEMS.length,
@@ -348,9 +413,29 @@ export const PATTERN_NODES: PatternNode[] = [
     totalHints: 12,
     timeTodayMin: 0,
     focusTip: 'Stack complete karne par Graphs unlock hoga.',
+    focusTipEn: 'Mark visited immediately on enqueue in BFS to avoid duplicate states and TLE.',
     guideSummary: 'Visited set ke saath adjacency list ya grid traverse karo.',
-    guideSteps: ['Queue mein push karte hi visited mark karo taaki duplicate visits na hon.'],
-    templateCode: `// Unlocks after Stack`,
+    guideSummaryEn: 'Traverse adjacency lists or 4-directional grids with strict visited tracking.',
+    guideSteps: [
+      'Queue mein push karte hi visited mark karo taaki duplicate visits na hon.',
+      'Dependencies wale problems mein in-degree array + Kahn BFS topo sort lagao.',
+    ],
+    guideStepsEn: [
+      'Mark nodes visited as soon as you push them into the BFS queue.',
+      'Use in-degree counts + queue (Kahn algorithm) for topological ordering and cycles.',
+    ],
+    templateCode: `function bfsShortestPath(n, adj, src) {
+  const dist = new Array(n).fill(-1);
+  const q = [src];
+  dist[src] = 0;
+  for (let i = 0; i < q.length; i++) {
+    const u = q[i];
+    for (const v of adj[u]) {
+      if (dist[v] === -1) { dist[v] = dist[u] + 1; q.push(v); }
+    }
+  }
+  return dist;
+}`,
     cx: 208,
     cy: 530,
     labelSide: 'left',
@@ -361,6 +446,7 @@ export const PATTERN_NODES: PatternNode[] = [
     name: 'DP',
     numberLabel: 'PATTERN 10 · DYNAMIC PROGRAMMING',
     subtitle: 'State define karo, transition likho, memoize karo.',
+    subtitleEn: 'Define subproblem state, recurrence transition, and base cases via memoization or 1D/2D tabulation.',
     status: 'locked',
     prerequisites: ['trees'],
     totalProblems: DP_PROBLEMS.length,
@@ -369,9 +455,27 @@ export const PATTERN_NODES: PatternNode[] = [
     totalHints: 14,
     timeTodayMin: 0,
     focusTip: 'Trees complete karne par DP unlock hoga.',
+    focusTipEn: 'Start by naming `dp[i]` explicitly in plain English before writing loop transitions.',
     guideSummary: 'Overlapping subproblems ko memoization ya bottom-up table se solve karo.',
-    guideSteps: ['Pehle recurrence relation likho, phir O(n) / O(1) space state transition banao.'],
-    templateCode: `// Unlocks after Trees`,
+    guideSummaryEn: 'Eliminate exponential recomputation by caching or tabulating overlapping subproblem states.',
+    guideSteps: [
+      'Pehle recurrence relation likho, phir O(n) / O(1) space state transition banao.',
+      '0/1 knapsack mein inner sum reverse loop mein chalao taaki item repeat na ho.',
+    ],
+    guideStepsEn: [
+      'Write the recurrence relation first, then compress table dimensions where possible.',
+      'Iterate capacity backwards in 0/1 knapsack so each item is picked at most once.',
+    ],
+    templateCode: `function coinChange(coins, amount) {
+  const dp = new Array(amount + 1).fill(Infinity);
+  dp[0] = 0;
+  for (let a = 1; a <= amount; a++) {
+    for (const c of coins) {
+      if (a - c >= 0) dp[a] = Math.min(dp[a], dp[a - c] + 1);
+    }
+  }
+  return dp[amount] === Infinity ? -1 : dp[amount];
+}`,
     cx: 324,
     cy: 530,
     labelSide: 'right',

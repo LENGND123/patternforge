@@ -21,6 +21,14 @@
 
 ## What Runs Live vs. Fallback Modes
 
+- **Pattern Recognition Training ("Pattern Pehchano" Gate & 8-Q Drill):**
+  - Before opening an unsolved problem, PatternForge asks you *"Which pattern fits this problem best?"* with pattern tags hidden (`Skip` toggle available), tracking live **Recognition Accuracy %**, awarding `+15 Recognition XP`, and offering an 8-problem **Pattern Drill** mode (`src/components/PatternRecognitionGate.tsx`).
+- **Spaced Repetition (`src/utils/spacedRepetition.ts`):**
+  - Resurfaces struggled problems and missed pattern checks via an SM-2 scheduler (`Again · 10m`, `Hard · 1d`, `Good · 4d`, `Easy · 8d`), automatically queueing failed runs (`>= 2`), missed pattern guesses, and revealed solutions under **Due for Review**.
+- **Company & Placement Tracks (`src/data/placementTracks.ts`):**
+  - Curated placement tracks in `Practice`: **TCS / Infosys / Wipro NQT Track**, **Product Company Track (Flipkart / Amazon / Razorpay / Swiggy)**, **Google / Meta / Uber Senior Bar**, and **30-Day Placement Core 30**.
+- **EN / HINGLISH Global Toggle (`src/utils/hinglish.ts`):**
+  - Instant `HINGLISH` / `EN` switcher across headers, pattern guides, all 151 `"Why this pattern?"` explanations, hints, recognition feedback, and Gemini 4 AI Tutor prompts (`api/tutor.ts`).
 - **151 Problems Across 10 Patterns (`Arrays`, `Hashing`, `Two Pointers`, `Sliding Window`, `Binary Search`, `Linked List`, `Stack`, `Trees`, `Graphs`, `Dynamic Programming`):**
   - Every problem includes visible sample cases (`Run`), **hidden test cases** evaluated strictly on `Submit`, and a collapsible **"Why this pattern?"** explanation.
 - **Multi-Language Execution (`JavaScript`, `Python`, `C++`, `Java`):**
@@ -54,26 +62,33 @@ patternforge/
 │   │   └── supabase.ts               # Guarded Supabase client + typed cloud sync/leaderboard helpers
 │   ├── data/
 │   │   ├── patternForgeData.ts       # Exports all 10 patterns, 151 problems, visuals, and demo fallback
+│   │   ├── placementTracks.ts        # TCS/Infosys/Wipro NQT, Product, FAANG, and 30-Day Core tracks
 │   │   └── problems/                 # foundation, pointerWindowSearch, linearTreeProblems, graphDpProblems
 │   ├── components/
 │   │   ├── AuthModal.tsx             # Email/Password + GitHub OAuth + setup notice dialog
-│   │   ├── Navbar.tsx                # Navigation, streak/XP popover, Sign in / account handle pill
+│   │   ├── Navbar.tsx                # Navigation, EN/HINGLISH toggle, streak/XP popover, Sign in
+│   │   ├── PatternRecognitionGate.tsx # Blinded "Which pattern?" gate, 8-Q Drill, accuracy %
 │   │   └── PatternVisualizer.tsx     # Interactive L/R/pointer stepper for pattern guides
 │   ├── views/
 │   │   ├── PatternMapView.tsx        # Hero card, 10-day streak ring, SVG dependency graph, AI tutor
 │   │   ├── PatternPageView.tsx       # Pattern progress, filters, guide + visual, problem checklist
-│   │   ├── PracticeView.tsx          # Searchable (/), sortable filter catalog across all 151 problems
-│   │   ├── ProblemEditorView.tsx     # JS/Py/C++/Java switcher, "Why this pattern?", hidden suite, AI tutor nudge
+│   │   ├── PracticeView.tsx          # Placement tracks, Due Review queue, 151-problem filter catalog
+│   │   ├── ProblemEditorView.tsx     # JS/Py/C++/Java switcher, "Why this pattern?", hidden suite, SM-2 rating
 │   │   └── LeaderboardView.tsx       # Cloud / demo podium + This week / All time / Friends (+ @handle)
 │   ├── utils/
 │   │   ├── codeEvaluator.ts          # JS suite/custom evaluator + structural comparators
 │   │   ├── codeRunner.ts             # Web Worker orchestrator with 2.0s timeout + termination guard
+│   │   ├── hinglish.ts               # Bilingual EN / HINGLISH localization & pattern insight helper
 │   │   ├── languageTemplates.ts      # Typed starter templates & signature resolver (JS/Py/C++/Java)
-│   │   └── judgeHarness.ts           # Python/C++/Java single-shot test driver generator & stdout parser
+│   │   ├── patternRecognition.ts     # Confusable-neighbor quiz options & accuracy stats tracker
+│   │   └── spacedRepetition.ts       # Struggle-aware SM-2 review scheduler
 │   └── workers/
 │       └── codeSandbox.worker.ts     # Isolated Worker thread running codeEvaluator
+├── api/
+│   ├── _judge.mjs                    # Python/C++/Java single-shot test driver generator & stdout parser
+│   └── judge-catalog.json            # Generated problem/hidden-case catalog loaded at runtime
 └── tests/
-    └── codeRunner.test.ts            # Node test suite verifying 151 problems, drivers, Worker timeout
+    └── codeRunner.test.ts            # Node test suite verifying 151 problems, tracks, SM-2, quiz & Worker timeout
 ```
 
 ---

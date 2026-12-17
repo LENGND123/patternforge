@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { NavTab, UserProfile } from '../types';
+import type { ExplanationLang, NavTab, UserProfile } from '../types';
 
 interface NavbarProps {
   activeTab: NavTab;
@@ -7,6 +7,8 @@ interface NavbarProps {
   streakDays: number;
   level: number;
   xp: number;
+  explanationLang: ExplanationLang;
+  onToggleExplanationLang: () => void;
   userProfile: UserProfile | null;
   onOpenAuth: () => void;
   onSignOut: () => void;
@@ -26,6 +28,8 @@ export function Navbar({
   streakDays,
   level,
   xp,
+  explanationLang,
+  onToggleExplanationLang,
   userProfile,
   onOpenAuth,
   onSignOut,
@@ -72,6 +76,18 @@ export function Navbar({
       </nav>
 
       <div className="relative order-2 flex shrink-0 items-center gap-[10px] lg:order-3">
+        <button
+          type="button"
+          onClick={onToggleExplanationLang}
+          title="Toggle English / Hinglish explanations across guides, hints, and AI tutor"
+          className={`shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-3 py-2 font-mono text-[12px] font-semibold leading-4 transition-colors ${
+            explanationLang === 'hinglish'
+              ? 'border-[#FF3DCB80] bg-[#FF3DCB1F] text-[#FF3DCB]'
+              : 'border-[#FFFFFF24] bg-[#FFFFFF0A] text-[#9A9AB5] hover:text-[#F2F2FA]'
+          }`}
+        >
+          {explanationLang === 'hinglish' ? 'HINGLISH' : 'EN'}
+        </button>
         <div className="shrink-0 whitespace-nowrap rounded-full border border-[#FFB02066] px-[14px] py-2">
           <span className="font-mono text-[13px] font-semibold leading-4 text-[#FFB020]">
             {streakDays} day streak

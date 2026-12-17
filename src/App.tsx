@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AuthModal } from './components/AuthModal';
 import { Navbar } from './components/Navbar';
+import { PatternRecognitionGate } from './components/PatternRecognitionGate';
 import {
   INITIAL_CHAT_MESSAGES,
   PATTERN_NODES,
@@ -17,14 +18,29 @@ import {
 } from './lib/supabase';
 import type {
   ChatMessage,
+  ExplanationLang,
   NavTab,
+  PatternAccuracyStats,
   PatternNode,
   Problem,
+  ReviewQuality,
+  SpacedReviewEntry,
   SupportedLanguage,
   UserProfile,
   ViewMode,
 } from './types';
+import { getWhyPatternText } from './utils/hinglish';
 import { getStarterCodeForLanguage } from './utils/languageTemplates';
+import {
+  applyPatternGuess,
+  createEmptyAccuracyStats,
+} from './utils/patternRecognition';
+import {
+  createInitialReviews,
+  getDueReviews,
+  recordReviewOutcome,
+  recordStruggleEvent,
+} from './utils/spacedRepetition';
 import { LeaderboardView } from './views/LeaderboardView';
 import { PatternMapView } from './views/PatternMapView';
 import { PatternPageView } from './views/PatternPageView';
@@ -47,6 +63,10 @@ interface PersistedState {
   solvedIds: string[];
   codeByKey: Record<string, string>;
   language: SupportedLanguage;
+  explanationLang: ExplanationLang;
+  quizGateEnabled: boolean;
+  accuracyStats: PatternAccuracyStats;
+  reviewsByProblemId: Record<string, SpacedReviewEntry>;
   xp: number;
   totalHintsUsed: number;
   fullSolutionUnlocked: boolean;
@@ -77,6 +97,11 @@ function loadPersistedState(): PersistedState | null {
       solvedIds: parsed.solvedIds,
       codeByKey,
       language: parsed.language ?? 'javascript',
+      explanationLang: parsed.explanationLang ?? 'hinglish',
+      quizGateEnabled:
+        typeof parsed.quizGateEnabled === 'boolean' ? parsed.quizGateEnabled : true,
+      accuracyStats: parsed.accuracyStats ?? createEmptyAccuracyStats(),
+      reviewsByProblemId: parsed.reviewsByProblemId ?? createInitialReviews(PROBLEMS),
       xp: typeof parsed.xp === 'number' ? parsed.xp : 1240,
       totalHintsUsed: typeof parsed.totalHintsUsed === 'number' ? parsed.totalHintsUsed : 11,
       fullSolutionUnlocked: Boolean(parsed.fullSolutionUnlocked),
@@ -90,18 +115,29 @@ function loadPersistedState(): PersistedState | null {
   }
 }
 
-function buildTutorReply(query: string, problem: Problem): string {
+function buildTutorReply(
+  query: string,
+  problem: Problem,
+  explanationLang: ExplanationLang,
+): string {
   const q = query.toLowerCase();
+  const insight = getWhyPatternText(problem, explanationLang);
+  if (explanationLang === 'hinglish') {
+    if (q.includes('shrink') || q.includes('while') || q.includes('left')) {
+      return `"${problem.title}" (${problem.patternName}) mein hamesha \`while\` loop se left pointer shrink karo jab tak invariant wapas valid na ho — single \`if\` sirf ek step hatata hai.`;
+    }
+    if (q.includes('time') || q.includes('complexity') || q.includes('o(n)')) {
+      return `${problem.patternName}: ${insight}`;
+    }
+    return `${problem.patternName} focus (${problem.title}): ${insight}`;
+  }
   if (q.includes('shrink') || q.includes('while') || q.includes('left')) {
     return `For "${problem.title}" (${problem.patternName}), shrink with a \`while\` loop until the invariant holds again — a single \`if\` only removes one element.`;
   }
   if (q.includes('time') || q.includes('complexity') || q.includes('o(n)')) {
-    return `${problem.patternName} focus: ${problem.whyPattern}`;
+    return `${problem.patternName} focus: ${insight}`;
   }
-  if (q.includes('why') || q.includes('pattern') || q.includes('hint') || q.includes('stuck') || q.includes('debug') || q.includes('fail')) {
-    return `${problem.whyPattern} First try applying ${problem.hints[0] ?? 'a small dry-run on Case 1'}.`;
-  }
-  return `${problem.patternName} insight for ${problem.title}: ${problem.whyPattern}`;
+  return `${problem.patternName} insight for ${problem.title}: ${insight}`;
 }
 
 function derivePatterns(basePatterns: PatternNode[], problems: Problem[]): PatternNode[] {
@@ -172,6 +208,25 @@ export function App() {
   const [language, setLanguage] = useState<SupportedLanguage>(
     () => saved?.language ?? 'javascript',
   );
+  const [explanationLang, setExplanationLang] = useState<ExplanationLang>(
+    () => saved?.explanationLang ?? 'hinglish',
+  );
+  const [quizGateEnabled, setQuizGateEnabled] = useState<boolean>(
+    () => saved?.quizGateEnabled ?? true,
+  );
+  const [accuracyStats, setAccuracyStats] = useState<PatternAccuracyStats>(
+    () => saved?.accuracyStats ?? createEmptyAccuracyStats(),
+  );
+  const [reviewsByProblemId, setReviewsByProblemId] = useState<
+    Record<string, SpacedReviewEntry>
+  >(() => saved?.reviewsByProblemId ?? createInitialReviews(PROBLEMS));
+  const [guessedSessionIds, setGuessedSessionIds] = useState<Record<string, boolean>>({});
+  const [activeQuiz, setActiveQuiz] = useState<{
+    mode: 'gate' | 'drill';
+    problemId: string;
+    drillIds: string[];
+    drillIndex: number;
+  } | null>(null);
   const [streakDays, setStreakDays] = useState<number>(7);
   const [xp, setXp] = useState<number>(() => saved?.xp ?? 1240);
   const [totalHintsUsed, setTotalHintsUsed] = useState<number>(
@@ -232,6 +287,10 @@ export function App() {
         solvedIds,
         codeByKey,
         language,
+        explanationLang,
+        quizGateEnabled,
+        accuracyStats,
+        reviewsByProblemId,
         xp,
         totalHintsUsed,
         fullSolutionUnlocked,
@@ -241,7 +300,19 @@ export function App() {
     } catch {
       // ignore storage quota failures
     }
-  }, [solvedIds, codeByKey, language, xp, totalHintsUsed, fullSolutionUnlocked, chatMessages]);
+  }, [
+    solvedIds,
+    codeByKey,
+    language,
+    explanationLang,
+    quizGateEnabled,
+    accuracyStats,
+    reviewsByProblemId,
+    xp,
+    totalHintsUsed,
+    fullSolutionUnlocked,
+    chatMessages,
+  ]);
 
   const problems = useMemo<Problem[]>(
     () =>
@@ -300,11 +371,18 @@ export function App() {
     );
   }, [activeProblem.id, activeProblem.patternId, patterns, problems]);
 
+  const dueReviews = useMemo(
+    () => getDueReviews(reviewsByProblemId),
+    [reviewsByProblemId],
+  );
+
   const handleSelectNavTab = (tab: NavTab) => {
+    setActiveQuiz(null);
     setView(tab);
   };
 
   const handleSelectPattern = (patternId: string) => {
+    setActiveQuiz(null);
     setSelectedPatternId(patternId);
     setView('patterns');
   };
@@ -317,19 +395,75 @@ export function App() {
       problems.find((p) => p.patternId === patternId) ??
       problems[0];
     if (candidate) {
-      setActiveProblemId(candidate.id);
+      handleOpenProblem(candidate.id);
+    }
+  };
+
+  const handleOpenProblem = (problemId: string, skipQuiz = false) => {
+    const prob = problems.find((p) => p.id === problemId);
+    if (!prob) return;
+    setSelectedPatternId(prob.patternId);
+    setActiveProblemId(prob.id);
+
+    const shouldQuiz =
+      quizGateEnabled &&
+      !skipQuiz &&
+      prob.status !== 'solved' &&
+      !guessedSessionIds[prob.id];
+
+    if (shouldQuiz) {
+      setActiveQuiz({
+        mode: 'gate',
+        problemId: prob.id,
+        drillIds: [prob.id],
+        drillIndex: 0,
+      });
+    } else {
+      setActiveQuiz(null);
       setView('editor');
     }
   };
 
-  const handleOpenProblem = (problemId: string) => {
-    const prob = problems.find((p) => p.id === problemId);
-    if (prob) {
-      setSelectedPatternId(prob.patternId);
-      setActiveProblemId(prob.id);
-      setView('editor');
+  const handleStartPatternDrill = (candidateIds?: string[]) => {
+    const pool =
+      candidateIds && candidateIds.length > 0
+        ? candidateIds
+        : problems.filter((p) => p.status !== 'solved').map((p) => p.id);
+    const source = pool.length > 0 ? pool : problems.map((p) => p.id);
+    const stride = Math.max(1, Math.floor(source.length / 8));
+    const picked: string[] = [];
+    for (let i = 0; i < source.length && picked.length < 8; i += stride) {
+      picked.push(source[i]);
+    }
+    if (picked.length === 0) return;
+    setActiveQuiz({
+      mode: 'drill',
+      problemId: picked[0],
+      drillIds: picked,
+      drillIndex: 0,
+    });
+  };
+
+  const handlePatternGuess = (prob: Problem, _chosenPatternId: string, isCorrect: boolean) => {
+    setAccuracyStats((prev) => applyPatternGuess(prev, prob.patternId, isCorrect));
+    setGuessedSessionIds((prev) => ({ ...prev, [prob.id]: true }));
+    if (isCorrect) {
+      setXp((prev) => prev + 15);
+    } else {
+      setReviewsByProblemId((prev) => recordStruggleEvent(prev, prob.id, 'wrong_pattern'));
     }
   };
+
+  const handleStruggleDetected = useCallback(
+    (problemId: string, signal: 'failed_run' | 'used_solution') => {
+      setReviewsByProblemId((prev) => recordStruggleEvent(prev, problemId, signal));
+    },
+    [],
+  );
+
+  const handleScheduleReview = useCallback((problemId: string, quality: ReviewQuality) => {
+    setReviewsByProblemId((prev) => recordReviewOutcome(prev, problemId, quality));
+  }, []);
 
   const handleProblemSolved = (problemId: string, xpReward: number) => {
     const nextSolvedIds = solvedIds.includes(problemId) ? solvedIds : [...solvedIds, problemId];
@@ -413,6 +547,7 @@ export function App() {
               whyPattern: activeProblem.whyPattern,
             },
             language: options?.language ?? language,
+            explanationLang,
             code: codeContext,
             failingCase: options?.failingCase,
           }),
@@ -444,13 +579,13 @@ export function App() {
       const fallbackMsg: ChatMessage = {
         id: `a-${Date.now() + 1}`,
         sender: 'ai',
-        text: buildTutorReply(text, activeProblem),
+        text: buildTutorReply(text, activeProblem, explanationLang),
         source: 'rule-based',
       };
       setChatMessages((prev) => [...prev, fallbackMsg]);
       return fallbackMsg;
     },
-    [activeProblem, chatMessages, codeByKey, language],
+    [activeProblem, chatMessages, codeByKey, explanationLang, language],
   );
 
   const handleSignOut = async () => {
@@ -465,6 +600,10 @@ export function App() {
     window.localStorage.removeItem(LEGACY_STORAGE_KEY);
     setSolvedIds(INITIAL_SOLVED_IDS);
     setCodeByKey({});
+    setAccuracyStats(createEmptyAccuracyStats());
+    setReviewsByProblemId(createInitialReviews(PROBLEMS));
+    setGuessedSessionIds({});
+    setActiveQuiz(null);
     setXp(1240);
     setTotalHintsUsed(11);
     setExtraHintsByPattern({});
@@ -473,6 +612,13 @@ export function App() {
     setSelectedPatternId('sliding-window');
     setActiveProblemId('longest-substring-without-repeating');
   };
+
+  const toggleExplanationLang = () =>
+    setExplanationLang((prev) => (prev === 'hinglish' ? 'en' : 'hinglish'));
+
+  const quizProblem = activeQuiz
+    ? problems.find((p) => p.id === activeQuiz.problemId) ?? activeProblem
+    : null;
 
   const currentNavTab: NavTab = view === 'editor' ? 'patterns' : view;
 
@@ -499,13 +645,15 @@ export function App() {
       />
 
       <div className="mx-auto flex min-h-[calc(100vh-56px)] w-full max-w-[1360px] flex-1 flex-col gap-6">
-        {view !== 'editor' && (
+        {view !== 'editor' && !activeQuiz && (
           <Navbar
             activeTab={currentNavTab}
             onSelectTab={handleSelectNavTab}
             streakDays={streakDays}
             level={level}
             xp={xp}
+            explanationLang={explanationLang}
+            onToggleExplanationLang={toggleExplanationLang}
             userProfile={userProfile}
             onOpenAuth={() => setAuthModalOpen(true)}
             onSignOut={() => void handleSignOut()}
@@ -513,7 +661,41 @@ export function App() {
           />
         )}
 
-        {view === 'map' && (
+        {activeQuiz && quizProblem && (
+          <PatternRecognitionGate
+            key={`${activeQuiz.mode}:${quizProblem.id}`}
+            mode={activeQuiz.mode}
+            problem={quizProblem}
+            patterns={patterns}
+            explanationLang={explanationLang}
+            accuracyStats={accuracyStats}
+            drillIndex={activeQuiz.drillIndex}
+            drillTotal={activeQuiz.drillIds.length}
+            onToggleExplanationLang={toggleExplanationLang}
+            onGuess={handlePatternGuess}
+            onProceedToEditor={() => {
+              setSelectedPatternId(quizProblem.patternId);
+              setActiveProblemId(quizProblem.id);
+              setActiveQuiz(null);
+              setView('editor');
+            }}
+            onNextDrill={() => {
+              const nextIdx = activeQuiz.drillIndex + 1;
+              if (nextIdx >= activeQuiz.drillIds.length) {
+                setActiveQuiz(null);
+              } else {
+                setActiveQuiz({
+                  ...activeQuiz,
+                  problemId: activeQuiz.drillIds[nextIdx],
+                  drillIndex: nextIdx,
+                });
+              }
+            }}
+            onClose={() => setActiveQuiz(null)}
+          />
+        )}
+
+        {!activeQuiz && view === 'map' && (
           <PatternMapView
             patterns={patterns}
             problems={problems}
@@ -527,6 +709,10 @@ export function App() {
             tutorMode={tutorMode}
             tutorBusy={tutorBusy}
             userDisplayName={userProfile?.displayName}
+            explanationLang={explanationLang}
+            accuracyStats={accuracyStats}
+            dueReviews={dueReviews}
+            onStartPatternDrill={() => handleStartPatternDrill()}
             onSendChat={(text) => {
               void handleSendChat(text);
             }}
@@ -536,40 +722,49 @@ export function App() {
           />
         )}
 
-        {view === 'patterns' && (
+        {!activeQuiz && view === 'patterns' && (
           <PatternPageView
             pattern={activePattern}
             patterns={patterns}
             problems={problems}
             streakDays={streakDays}
+            explanationLang={explanationLang}
             onSelectPattern={(id) => setSelectedPatternId(id)}
             onOpenProblem={handleOpenProblem}
           />
         )}
 
-        {view === 'practice' && (
+        {!activeQuiz && view === 'practice' && (
           <PracticeView
             problems={problems}
             patterns={patterns}
+            explanationLang={explanationLang}
+            dueReviews={dueReviews}
+            accuracyStats={accuracyStats}
+            quizGateEnabled={quizGateEnabled}
+            onToggleQuizGate={() => setQuizGateEnabled((prev) => !prev)}
+            onStartPatternDrill={handleStartPatternDrill}
             onOpenProblem={handleOpenProblem}
           />
         )}
 
-        {view === 'leaderboard' && (
+        {!activeQuiz && view === 'leaderboard' && (
           <LeaderboardView
             userSolvedCount={totalSolved}
             userStreakDays={streakDays}
             userXp={xp}
+            explanationLang={explanationLang}
             userProfile={userProfile}
             onOpenAuth={() => setAuthModalOpen(true)}
           />
         )}
 
-        {view === 'editor' && (
+        {!activeQuiz && view === 'editor' && (
           <ProblemEditorView
             key={activeProblem.id}
             problem={activeProblem}
             language={language}
+            explanationLang={explanationLang}
             savedCodeByLang={{
               javascript: codeByKey[`${activeProblem.id}:javascript`],
               python: codeByKey[`${activeProblem.id}:python`],
@@ -581,6 +776,7 @@ export function App() {
             level={level}
             xp={xp}
             tutorMode={tutorMode}
+            onToggleExplanationLang={toggleExplanationLang}
             onLanguageChange={(nextLang) => setLanguage(nextLang)}
             onCodeChange={(pid, lang, next) => {
               setCodeByKey((prev) => ({ ...prev, [`${pid}:${lang}`]: next }));
@@ -601,6 +797,8 @@ export function App() {
                 });
               }
             }}
+            onStruggleDetected={handleStruggleDetected}
+            onScheduleReview={handleScheduleReview}
             onAskTutor={(q, ctx) => handleSendChat(q, ctx)}
             onBackToMap={() => setView('map')}
             onBackToPattern={(pid) => {

@@ -5,12 +5,14 @@ import {
   fetchCloudLeaderboard,
   isSupabaseConfigured,
 } from '../lib/supabase';
-import type { LeaderboardEntry, UserProfile } from '../types';
+import type { ExplanationLang, LeaderboardEntry, UserProfile } from '../types';
+import { getUiCopy } from '../utils/hinglish';
 
 interface LeaderboardViewProps {
   userSolvedCount: number;
   userStreakDays: number;
   userXp: number;
+  explanationLang: ExplanationLang;
   userProfile: UserProfile | null;
   onOpenAuth: () => void;
 }
@@ -21,9 +23,11 @@ export function LeaderboardView({
   userSolvedCount,
   userStreakDays,
   userXp,
+  explanationLang,
   userProfile,
   onOpenAuth,
 }: LeaderboardViewProps) {
+  const copy = getUiCopy(explanationLang);
   const [scope, setScope] = useState<ScopeFilter>('week');
   const [cloudEntries, setCloudEntries] = useState<LeaderboardEntry[] | null>(null);
   const [loadingCloud, setLoadingCloud] = useState(false);
@@ -123,9 +127,7 @@ export function LeaderboardView({
           <h1 className="text-[44px] font-bold leading-[48px] tracking-[-0.03em] text-[#F2F2FA]">
             Leaderboard
           </h1>
-          <p className="text-[16px] leading-6 text-[#9A9AB5]">
-            Solve problems to earn XP, hold your streak, and climb rankings across patterns.
-          </p>
+          <p className="text-[16px] leading-6 text-[#9A9AB5]">{copy.leaderboardSubtitle}</p>
         </div>
 
         <div className="flex shrink-0 items-center gap-2 self-start sm:self-auto">

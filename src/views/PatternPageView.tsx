@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { PatternVisualizer } from '../components/PatternVisualizer';
-import type { Difficulty, PatternNode, Problem } from '../types';
+import type { Difficulty, ExplanationLang, PatternNode, Problem } from '../types';
+import { getPatternLocalization, getUiCopy } from '../utils/hinglish';
 
 interface PatternPageViewProps {
   pattern: PatternNode;
   patterns: PatternNode[];
   problems: Problem[];
   streakDays: number;
+  explanationLang: ExplanationLang;
   onSelectPattern: (patternId: string) => void;
   onOpenProblem: (problemId: string) => void;
 }
@@ -18,6 +20,7 @@ export function PatternPageView({
   patterns,
   problems,
   streakDays,
+  explanationLang,
   onSelectPattern,
   onOpenProblem,
 }: PatternPageViewProps) {
@@ -25,6 +28,8 @@ export function PatternPageView({
   const [hideSolved, setHideSolved] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [questionsOpen, setQuestionsOpen] = useState(true);
+  const copy = getUiCopy(explanationLang);
+  const localized = getPatternLocalization(pattern, explanationLang);
 
   const patternProblems = problems.filter((p) => p.patternId === pattern.id);
   const solvedCount =
@@ -77,7 +82,7 @@ export function PatternPageView({
           <h1 className="text-[44px] font-bold leading-[48px] tracking-[-0.03em] text-[#F2F2FA]">
             {pattern.name}
           </h1>
-          <p className="text-[16px] leading-6 text-[#9A9AB5]">{pattern.subtitle}</p>
+          <p className="text-[16px] leading-6 text-[#9A9AB5]">{localized.subtitle}</p>
         </div>
 
         <button
@@ -207,7 +212,7 @@ export function PatternPageView({
             </div>
             <div className="flex flex-col gap-0.5">
               <span className="text-[17px] font-semibold leading-[22px] text-[#F2F2FA]">
-                Pehle pattern samjho
+                {copy.patternGuideTitle}
               </span>
               <span className="font-mono text-[12px] leading-4 text-[#9A9AB5]">
                 guide · template · 2 min visual
@@ -221,7 +226,7 @@ export function PatternPageView({
 
         {guideOpen && (
           <div className="mt-4 flex flex-col gap-4 border-t border-[#FFFFFF17] pt-4">
-            <p className="text-[14px] leading-5 text-[#F2F2FA]">{pattern.guideSummary}</p>
+            <p className="text-[14px] leading-5 text-[#F2F2FA]">{localized.guideSummary}</p>
             {pattern.visual && <PatternVisualizer visual={pattern.visual} />}
             <div className="grid gap-3 md:grid-cols-2">
               <div className="flex flex-col gap-2 rounded-[14px] border border-[#FFFFFF17] bg-[#0A0A12] p-4">
@@ -229,7 +234,7 @@ export function PatternPageView({
                   CORE STEPS
                 </span>
                 <ul className="flex flex-col gap-2 text-[13px] leading-5 text-[#9A9AB5]">
-                  {pattern.guideSteps.map((step, i) => (
+                  {localized.guideSteps.map((step, i) => (
                     <li key={i} className="flex gap-2">
                       <span className="font-mono text-[#00F0FF]">{i + 1}.</span>
                       <span>{step}</span>
@@ -263,7 +268,7 @@ export function PatternPageView({
             </div>
             <div className="flex flex-col gap-0.5">
               <span className="text-[17px] font-semibold leading-[22px] text-[#F2F2FA]">
-                Questions solve karo
+                {copy.patternQuestionsTitle}
               </span>
               <span className="font-mono text-[12px] leading-4 text-[#9A9AB5]">
                 {totalCount} problems · {solvedCount}/{totalCount}
@@ -331,9 +336,9 @@ export function PatternPageView({
         {/* Aaj Ka Focus */}
         <div className="flex flex-col gap-1.5 rounded-[14px] border border-[#00F0FF40] bg-[#00F0FF12] px-4 py-[14px]">
           <span className="font-mono text-[11px] leading-[14px] tracking-[0.12em] text-[#00F0FF]">
-            AAJ KA FOCUS
+            {copy.focusBannerLabel}
           </span>
-          <p className="text-[14px] leading-5 text-[#F2F2FA]">{pattern.focusTip}</p>
+          <p className="text-[14px] leading-5 text-[#F2F2FA]">{localized.focusTip}</p>
         </div>
       </div>
     </div>

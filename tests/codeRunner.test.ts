@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PATTERN_NODES, PROBLEMS } from '../src/data/patternForgeData.ts';
+import { PLACEMENT_TRACKS } from '../src/data/placementTracks.ts';
 import {
   runCustomInput,
   runCustomInputInSandbox,
@@ -12,7 +13,20 @@ import {
   buildJudgeProgram,
   parseJudgeStdout,
 } from '../api/_judge.mjs';
+import { getPatternLocalization, getWhyPatternText } from '../src/utils/hinglish.ts';
 import { getStarterCodeForLanguage, resolveSignature } from '../src/utils/languageTemplates.ts';
+import {
+  applyPatternGuess,
+  createEmptyAccuracyStats,
+  getAccuracyPercentage,
+  getPatternQuizOptions,
+} from '../src/utils/patternRecognition.ts';
+import {
+  createInitialReviews,
+  getDueReviews,
+  recordReviewOutcome,
+  recordStruggleEvent,
+} from '../src/utils/spacedRepetition.ts';
 
 test('dataset has 10 patterns and 150+ problems with hidden cases and whyPattern', () => {
   assert.equal(PATTERN_NODES.length, 10);
@@ -191,4 +205,52 @@ test('judgeHarness generates Python/C++/Java drivers for all 151 problems and pa
   assert.deepEqual(parsed.results[0]?.logs, ['debug line']);
   assert.equal(parsed.results[1]?.status, 'fail');
   assert.equal(parsed.allPassed, false);
+});
+
+test('Phase 3: placement tracks, pattern recognition quiz, spaced repetition, and Hinglish toggle', () => {
+  const problemIds = new Set(PROBLEMS.map((p) => p.id));
+  assert.equal(PLACEMENT_TRACKS.length, 4);
+  for (const track of PLACEMENT_TRACKS) {
+    assert.equal(track.problemIds.length >= 20, true, `Track ${track.id} needs >= 20 problems`);
+    for (const id of track.problemIds) {
+      assert.equal(problemIds.has(id), true, `Track ${track.id} references unknown id: ${id}`);
+    }
+  }
+
+  for (const problem of PROBLEMS) {
+    const options = getPatternQuizOptions(problem, PATTERN_NODES);
+    assert.equal(options.length, 4);
+    assert.equal(new Set(options.map((o) => o.id)).size, 4);
+    assert.equal(options.some((o) => o.id === problem.patternId), true);
+    assert.ok(getWhyPatternText(problem, 'en').length > 10);
+    assert.ok(getWhyPatternText(problem, 'hinglish').length > 10);
+  }
+
+  for (const pat of PATTERN_NODES) {
+    const en = getPatternLocalization(pat, 'en');
+    const hi = getPatternLocalization(pat, 'hinglish');
+    assert.ok(en.subtitle.length > 10);
+    assert.ok(hi.subtitle.length > 10);
+  }
+
+  let stats = createEmptyAccuracyStats();
+  stats = applyPatternGuess(stats, 'sliding-window', true);
+  stats = applyPatternGuess(stats, 'arrays', false);
+  assert.equal(stats.attempts, 2);
+  assert.equal(stats.correct, 1);
+  assert.equal(getAccuracyPercentage(stats), 50);
+
+  const now = 1_700_000_000_000;
+  let reviews = createInitialReviews(PROBLEMS, now);
+  assert.equal(getDueReviews(reviews, now).length >= 3, true);
+  reviews = recordStruggleEvent(reviews, 'two-sum', 'wrong_pattern', now);
+  assert.equal(
+    getDueReviews(reviews, now).some((r) => r.problemId === 'two-sum'),
+    true,
+  );
+  reviews = recordReviewOutcome(reviews, 'two-sum', 'good', now);
+  assert.equal(
+    getDueReviews(reviews, now).some((r) => r.problemId === 'two-sum'),
+    false,
+  );
 });

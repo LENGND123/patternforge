@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { FailingCaseContext } from '../App';
-import type { CaseStatus, ChatMessage, Problem, SupportedLanguage } from '../types';
+import type {
+  CaseStatus,
+  ChatMessage,
+  ExplanationLang,
+  Problem,
+  ReviewQuality,
+  SupportedLanguage,
+} from '../types';
 import {
   runCustomInputInSandbox,
   runSolutionCodeInSandbox,
@@ -8,17 +15,20 @@ import {
   type CustomEvaluationResult,
   type SuiteEvaluationResult,
 } from '../utils/codeRunner';
+import { getHintText, getUiCopy, getWhyPatternText } from '../utils/hinglish';
 import { getStarterCodeForLanguage } from '../utils/languageTemplates';
 
 interface ProblemEditorViewProps {
   problem: Problem;
   language: SupportedLanguage;
+  explanationLang: ExplanationLang;
   savedCodeByLang: Partial<Record<SupportedLanguage, string>>;
   hasNextProblem: boolean;
   streakDays: number;
   level: number;
   xp: number;
   tutorMode: 'gemini' | 'rule-based';
+  onToggleExplanationLang: () => void;
   onLanguageChange: (language: SupportedLanguage) => void;
   onCodeChange: (problemId: string, language: SupportedLanguage, code: string) => void;
   onRecordSubmission: (
@@ -28,6 +38,11 @@ interface ProblemEditorViewProps {
     runtimeMs: number,
     language: SupportedLanguage,
   ) => void;
+  onStruggleDetected: (
+    problemId: string,
+    signal: 'failed_run' | 'used_solution',
+  ) => void;
+  onScheduleReview: (problemId: string, quality: ReviewQuality) => void;
   onAskTutor: (
     question: string,
     context: {
@@ -57,15 +72,19 @@ const LANGUAGE_META: Record<
 export function ProblemEditorView({
   problem,
   language,
+  explanationLang,
   savedCodeByLang,
   hasNextProblem,
   streakDays,
   level,
   xp,
   tutorMode,
+  onToggleExplanationLang,
   onLanguageChange,
   onCodeChange,
   onRecordSubmission,
+  onStruggleDetected,
+  onScheduleReview,
   onAskTutor,
   onBackToMap,
   onBackToPattern,
@@ -74,6 +93,8 @@ export function ProblemEditorView({
   onHintUsed,
   onFailedRunCountChange,
 }: ProblemEditorViewProps) {
+  const uiCopy = getUiCopy(explanationLang);
+  const [reviewRated, setReviewRated] = useState<ReviewQuality | null>(null);
   const initialCode =
     savedCodeByLang[language] ?? getStarterCodeForLanguage(problem, language);
   const [code, setCode] = useState(initialCode);
@@ -135,7 +156,10 @@ export function ProblemEditorView({
 
   useEffect(() => {
     onFailedRunCountChange(failedRuns);
-  }, [failedRuns, onFailedRunCountChange]);
+    if (failedRuns === 2) {
+      onStruggleDetected(problem.id, 'failed_run');
+    }
+  }, [failedRuns, onFailedRunCountChange, onStruggleDetected, problem.id]);
 
   const updateCode = (next: string) => {
     setCode(next);
@@ -188,6 +212,7 @@ export function ProblemEditorView({
     setCode(problem.solutionCode);
     setSolutionLoaded(true);
     setCompileError(null);
+    onStruggleDetected(problem.id, 'used_solution');
   };
 
   const executeRemoteSuite = useCallback(
@@ -373,6 +398,8 @@ export function ProblemEditorView({
         setSelectedCaseId(outcome.results[0]?.id ?? null);
         const alreadySolved = problem.status === 'solved';
         onProblemSolved(problem.id, alreadySolved ? 0 : problem.xpReward);
+        setReviewRated('good');
+        onScheduleReview(problem.id, 'good');
         setSubmitBanner(
           alreadySolved
             ? `All ${problem.testCases.length} test cases (including ${hiddenCases.length} hidden) passed!`
@@ -406,6 +433,7 @@ export function ProblemEditorView({
     language,
     onProblemSolved,
     onRecordSubmission,
+    onScheduleReview,
     problem.compareMode,
     problem.fnName,
     problem.id,
@@ -514,6 +542,18 @@ export function ProblemEditorView({
         </div>
 
         <div className="flex shrink-0 items-center gap-[10px]">
+          <button
+            type="button"
+            onClick={onToggleExplanationLang}
+            title="Toggle English / Hinglish explanations"
+            className={`cursor-pointer whitespace-nowrap rounded-full border px-3 py-2 font-mono text-[12px] font-semibold leading-4 transition-colors ${
+              explanationLang === 'hinglish'
+                ? 'border-[#FF3DCB80] bg-[#FF3DCB1F] text-[#FF3DCB]'
+                : 'border-[#FFFFFF24] bg-[#FFFFFF0A] text-[#9A9AB5] hover:text-[#F2F2FA]'
+            }`}
+          >
+            {explanationLang === 'hinglish' ? 'HINGLISH' : 'EN'}
+          </button>
           <div className="shrink-0 whitespace-nowrap rounded-full border border-[#FFB02066] px-[14px] py-2">
             <span className="font-mono text-[13px] font-semibold leading-4 text-[#FFB020]">
               {streakDays} day streak
@@ -584,14 +624,16 @@ export function ProblemEditorView({
               className="flex w-full cursor-pointer items-center justify-between text-left"
             >
               <span className="font-mono text-[11px] font-semibold tracking-[0.12em] text-[#00F0FF]">
-                WHY THIS PATTERN · {problem.patternName.toUpperCase()}
+                {uiCopy.whyPatternLabel} · {problem.patternName.toUpperCase()}
               </span>
               <span className="font-mono text-[11px] text-[#00F0FF]">
                 {whyOpen ? 'HIDE' : 'SHOW'}
               </span>
             </button>
             {whyOpen && (
-              <p className="mt-2 text-[13px] leading-5 text-[#D7D7E8]">{problem.whyPattern}</p>
+              <p className="mt-2 text-[13px] leading-5 text-[#D7D7E8]">
+                {getWhyPatternText(problem, explanationLang)}
+              </p>
             )}
           </div>
 
@@ -663,7 +705,9 @@ export function ProblemEditorView({
                   }`}
                 >
                   <span className="text-[14px] leading-5 text-[#F2F2FA]">
-                    {isOpen ? hint : `Hint ${idx + 1}: Click to reveal`}
+                    {isOpen
+                      ? getHintText(hint, explanationLang)
+                      : `Hint ${idx + 1}: Click to reveal`}
                   </span>
                   <span
                     className={`w-[52px] shrink-0 text-right font-mono text-[11px] leading-[14px] ${
@@ -854,22 +898,53 @@ export function ProblemEditorView({
               )}
 
               {submitBanner && (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span
-                    className={
-                      allCasesPassed && !compileError ? 'text-[#3DDC97]' : 'text-[#FF6B7A]'
-                    }
-                  >
-                    {submitBanner}
-                  </span>
-                  {allCasesPassed && !compileError && hasNextProblem && (
-                    <button
-                      type="button"
-                      onClick={onOpenNextProblem}
-                      className="cursor-pointer rounded-full border border-[#00F0FF66] bg-[#00F0FF14] px-3 py-1 font-sans text-[12px] font-semibold text-[#00F0FF] transition-colors hover:bg-[#00F0FF24]"
+                <div className="flex flex-col gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span
+                      className={
+                        allCasesPassed && !compileError ? 'text-[#3DDC97]' : 'text-[#FF6B7A]'
+                      }
                     >
-                      Next problem →
-                    </button>
+                      {submitBanner}
+                    </span>
+                    {allCasesPassed && !compileError && hasNextProblem && (
+                      <button
+                        type="button"
+                        onClick={onOpenNextProblem}
+                        className="cursor-pointer rounded-full border border-[#00F0FF66] bg-[#00F0FF14] px-3 py-1 font-sans text-[12px] font-semibold text-[#00F0FF] transition-colors hover:bg-[#00F0FF24]"
+                      >
+                        Next problem →
+                      </button>
+                    )}
+                  </div>
+                  {allCasesPassed && !compileError && (
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                      <span className="text-[#9A9AB5]">Spaced review:</span>
+                      {(
+                        [
+                          { q: 'again', label: 'Again · 10m' },
+                          { q: 'hard', label: 'Hard · 1d' },
+                          { q: 'good', label: 'Good · 4d' },
+                          { q: 'easy', label: 'Easy · 8d' },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.q}
+                          type="button"
+                          onClick={() => {
+                            setReviewRated(opt.q);
+                            onScheduleReview(problem.id, opt.q);
+                          }}
+                          className={`cursor-pointer rounded-full border px-2.5 py-0.5 transition-colors ${
+                            reviewRated === opt.q
+                              ? 'border-[#00F0FF] bg-[#00F0FF24] text-[#00F0FF]'
+                              : 'border-[#FFFFFF1F] text-[#9A9AB5] hover:text-[#F2F2FA]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                   )}
                 </div>
               )}

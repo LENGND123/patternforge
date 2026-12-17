@@ -1,10 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Difficulty, PatternNode, Problem } from '../types';
+import { PLACEMENT_TRACKS } from '../data/placementTracks';
+import type {
+  Difficulty,
+  ExplanationLang,
+  PatternAccuracyStats,
+  PatternNode,
+  Problem,
+  SpacedReviewEntry,
+} from '../types';
+import { getUiCopy } from '../utils/hinglish';
+import { getAccuracyPercentage } from '../utils/patternRecognition';
 
 interface PracticeViewProps {
   problems: Problem[];
   patterns: PatternNode[];
-  onOpenProblem: (problemId: string) => void;
+  explanationLang: ExplanationLang;
+  dueReviews: SpacedReviewEntry[];
+  accuracyStats: PatternAccuracyStats;
+  quizGateEnabled: boolean;
+  onToggleQuizGate: () => void;
+  onStartPatternDrill: (candidateIds?: string[]) => void;
+  onOpenProblem: (problemId: string, skipQuiz?: boolean) => void;
 }
 
 type SortKey = 'default' | 'title' | 'pattern' | 'difficulty' | 'acceptance';
@@ -12,13 +28,25 @@ type SortDir = 'asc' | 'desc';
 
 const DIFF_ORDER: Record<Difficulty, number> = { E: 1, M: 2, H: 3 };
 
-export function PracticeView({ problems, patterns, onOpenProblem }: PracticeViewProps) {
+export function PracticeView({
+  problems,
+  patterns,
+  explanationLang,
+  dueReviews,
+  accuracyStats,
+  quizGateEnabled,
+  onToggleQuizGate,
+  onStartPatternDrill,
+  onOpenProblem,
+}: PracticeViewProps) {
   const [search, setSearch] = useState('');
   const [selectedPattern, setSelectedPattern] = useState<string>('all');
+  const [selectedTrackId, setSelectedTrackId] = useState<string>('all');
   const [selectedDiff, setSelectedDiff] = useState<Difficulty | null>(null);
   const [sortKey, setSortKey] = useState<SortKey>('default');
   const [sortDir, setSortDir] = useState<SortDir>('asc');
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const copy = getUiCopy(explanationLang);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -35,6 +63,8 @@ export function PracticeView({ problems, patterns, onOpenProblem }: PracticeView
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  const activeTrack = PLACEMENT_TRACKS.find((t) => t.id === selectedTrackId) ?? null;
+  const trackIdSet = activeTrack ? new Set(activeTrack.problemIds) : null;
   const visibleProblems = problems;
 
   const patternChips = [
@@ -48,6 +78,7 @@ export function PracticeView({ problems, patterns, onOpenProblem }: PracticeView
   ];
 
   const filtered = visibleProblems.filter((p) => {
+    if (trackIdSet && !trackIdSet.has(p.id)) return false;
     if (selectedPattern !== 'all' && p.patternId !== selectedPattern) return false;
     if (selectedDiff && p.difficulty !== selectedDiff) return false;
     if (search.trim()) {
@@ -99,6 +130,8 @@ export function PracticeView({ problems, patterns, onOpenProblem }: PracticeView
     return sortDir === 'asc' ? ' ↑' : ' ↓';
   };
 
+  const accuracyPct = getAccuracyPercentage(accuracyStats);
+
   return (
     <div className="relative z-10 mx-auto flex w-full max-w-[1000px] flex-col gap-5 pb-4">
       {/* Header */}
@@ -110,19 +143,145 @@ export function PracticeView({ problems, patterns, onOpenProblem }: PracticeView
           <h1 className="text-[44px] font-bold leading-[48px] tracking-[-0.03em] text-[#F2F2FA]">
             Practice
           </h1>
-          <p className="text-[16px] leading-6 text-[#9A9AB5]">
-            Pattern ke hisaab se chuno, ya seedha random problem utha lo.
-          </p>
+          <p className="text-[16px] leading-6 text-[#9A9AB5]">{copy.practiceSubtitle}</p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleSurpriseMe}
-          className="pf-btn-cyan cursor-pointer self-start rounded-[12px] px-5 py-[11px] font-sans text-[14px] font-bold leading-[18px] sm:self-auto"
-        >
-          Surprise me
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={onToggleQuizGate}
+            title="Ask 'which pattern?' before opening an unsolved problem"
+            className={`cursor-pointer rounded-[12px] border px-3.5 py-[11px] font-mono text-[12px] font-semibold leading-4 transition-colors ${
+              quizGateEnabled
+                ? 'border-[#00F0FF66] bg-[#00F0FF14] text-[#00F0FF]'
+                : 'border-[#FFFFFF1F] bg-[#FFFFFF08] text-[#9A9AB5]'
+            }`}
+          >
+            {copy.quizGateToggle}: {quizGateEnabled ? 'ON' : 'OFF'}
+          </button>
+          <button
+            type="button"
+            onClick={() => onStartPatternDrill(filtered.map((p) => p.id))}
+            className="cursor-pointer rounded-[12px] border border-[#FF3DCB80] bg-[#FF3DCB14] px-4 py-[11px] font-sans text-[13px] font-semibold leading-[18px] text-[#FF3DCB] transition-colors hover:bg-[#FF3DCB24]"
+          >
+            Pattern Drill{accuracyStats.attempts > 0 ? ` (${accuracyPct}%)` : ''}
+          </button>
+          <button
+            type="button"
+            onClick={handleSurpriseMe}
+            className="pf-btn-cyan cursor-pointer rounded-[12px] px-5 py-[11px] font-sans text-[14px] font-bold leading-[18px]"
+          >
+            Surprise me
+          </button>
+        </div>
       </div>
+
+      {/* Placement & Company Tracks */}
+      <div className="flex flex-col gap-2.5">
+        <div className="flex items-center justify-between">
+          <span className="font-mono text-[11px] font-semibold tracking-[0.12em] text-[#9A9AB5]">
+            {copy.tracksTitle.toUpperCase()}
+          </span>
+          {selectedTrackId !== 'all' && (
+            <button
+              type="button"
+              onClick={() => setSelectedTrackId('all')}
+              className="cursor-pointer font-mono text-[11px] text-[#00F0FF] hover:underline"
+            >
+              Show all {problems.length} problems
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {PLACEMENT_TRACKS.map((track) => {
+            const trackSolved = track.problemIds.filter(
+              (id) => problems.find((p) => p.id === id)?.status === 'solved',
+            ).length;
+            const total = track.problemIds.length;
+            const pct = total > 0 ? Math.round((trackSolved / total) * 100) : 0;
+            const active = selectedTrackId === track.id;
+
+            return (
+              <button
+                key={track.id}
+                type="button"
+                onClick={() =>
+                  setSelectedTrackId((prev) => (prev === track.id ? 'all' : track.id))
+                }
+                className={`flex cursor-pointer flex-col gap-2 rounded-[16px] border p-4 text-left transition-all ${
+                  active
+                    ? 'border-[#00F0FF] bg-[#00F0FF12]'
+                    : 'border-[#FFFFFF17] bg-[#FFFFFF08] hover:border-[#FFFFFF33]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    style={{ color: track.accent }}
+                    className="font-mono text-[10px] font-semibold tracking-[0.1em]"
+                  >
+                    {track.badge}
+                  </span>
+                  <span className="font-mono text-[11px] text-[#9A9AB5]">
+                    {trackSolved}/{total}
+                  </span>
+                </div>
+                <div className="text-[14px] font-semibold leading-[19px] text-[#F2F2FA]">
+                  {explanationLang === 'hinglish' ? track.titleHi : track.title}
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {track.companies.slice(0, 3).map((co) => (
+                    <span
+                      key={co}
+                      className="rounded-full border border-[#FFFFFF14] bg-[#07070D] px-2 py-0.5 font-mono text-[10px] text-[#9A9AB5]"
+                    >
+                      {co}
+                    </span>
+                  ))}
+                </div>
+                <div className="mt-auto h-1.5 w-full overflow-hidden rounded-full bg-[#FFFFFF14]">
+                  <div
+                    style={{ width: `${pct}%`, backgroundColor: track.accent }}
+                    className="h-1.5 rounded-full transition-all"
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Spaced Repetition Review Queue */}
+      {dueReviews.length > 0 && (
+        <div className="flex flex-col gap-2.5 rounded-[16px] border border-[#FFB0204D] bg-[#FFB0200D] px-4 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-mono text-[11px] font-semibold tracking-[0.1em] text-[#FFB020]">
+              {copy.reviewTitle.toUpperCase()} ({dueReviews.length} DUE)
+            </span>
+            <span className="font-mono text-[11px] text-[#9A9AB5]">
+              Resurfaced from struggled runs &amp; missed pattern checks
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {dueReviews.slice(0, 6).map((rev) => {
+              const prob = problems.find((p) => p.id === rev.problemId);
+              if (!prob) return null;
+              return (
+                <button
+                  key={rev.problemId}
+                  type="button"
+                  onClick={() => onOpenProblem(prob.id)}
+                  className="flex cursor-pointer items-center gap-2 rounded-full border border-[#FFB02055] bg-[#07070D] px-3 py-1.5 text-left transition-colors hover:border-[#FFB020]"
+                >
+                  <span className="font-sans text-[12px] font-medium text-[#F2F2FA]">
+                    {prob.title}
+                  </span>
+                  <span className="font-mono text-[10px] text-[#FFB020]">{rev.reason}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Search */}
       <div className="flex items-center justify-between gap-3 rounded-[12px] border border-[#FFFFFF17] bg-[#FFFFFF08] px-4 py-3">

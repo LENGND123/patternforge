@@ -6,6 +6,7 @@ export type PatternStatus = 'done' | 'in_progress' | 'locked';
 export type ProblemStatus = 'solved' | 'resume' | 'unsolved';
 export type CaseStatus = 'idle' | 'pass' | 'fail';
 export type SupportedLanguage = 'javascript' | 'python' | 'cpp' | 'java';
+export type ExplanationLang = 'en' | 'hinglish';
 
 export type ParamType =
   | 'int'
@@ -90,8 +91,12 @@ export interface PatternNode {
   totalHints: number;
   timeTodayMin: number;
   focusTip: string;
+  focusTipEn?: string;
   guideSummary: string;
+  guideSummaryEn?: string;
   guideSteps: string[];
+  guideStepsEn?: string[];
+  subtitleEn?: string;
   templateCode: string;
   visual?: PatternVisual;
   // SVG layout coordinates (532x590 viewBox)
@@ -132,4 +137,37 @@ export interface UserProfile {
   solvedCount: number;
   streakDays: number;
   hintsUsed: number;
+}
+
+export interface PatternAccuracyStats {
+  attempts: number;
+  correct: number;
+  streak: number;
+  bestStreak: number;
+  byPattern: Record<string, { attempts: number; correct: number }>;
+}
+
+export interface SpacedReviewEntry {
+  problemId: string;
+  intervalDays: number;
+  easeFactor: number;
+  lapses: number;
+  struggleScore: number;
+  nextReviewAt: number;
+  lastReviewedAt: number;
+  reason: string;
+}
+
+export type ReviewQuality = 'again' | 'hard' | 'good' | 'easy';
+
+export interface PlacementTrack {
+  id: string;
+  badge: string;
+  title: string;
+  titleHi: string;
+  subtitle: string;
+  subtitleHi: string;
+  companies: string[];
+  accent: string;
+  problemIds: string[];
 }
