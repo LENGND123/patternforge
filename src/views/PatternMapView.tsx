@@ -80,7 +80,7 @@ export function PatternMapView({
   const [chatInput, setChatInput] = useState('');
   const [showPseudocode, setShowPseudocode] = useState(false);
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
-  const [lockedNotice, setLockedNotice] = useState<string | null>(null);
+  const [lockedNode, setLockedNode] = useState<PatternNode | null>(null);
   const [hoveredBarIdx, setHoveredBarIdx] = useState<number | null>(null);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const copy = getUiCopy(explanationLang);
@@ -123,10 +123,10 @@ export function PatternMapView({
 
   const handleNodeClick = (node: PatternNode) => {
     if (node.status === 'locked') {
-      setLockedNotice(`${node.name} is locked · ${node.focusTip}`);
+      setLockedNode(node);
       return;
     }
-    setLockedNotice(null);
+    setLockedNode(null);
     onSelectPattern(node.id);
   };
 
@@ -391,7 +391,7 @@ export function PatternMapView({
                   onClick={() => handleNodeClick(node)}
                   onMouseEnter={() => setHoveredNodeId(node.id)}
                   onMouseLeave={() => setHoveredNodeId(null)}
-                  className={isLocked ? 'cursor-not-allowed' : 'cursor-pointer'}
+                  className={isLocked ? 'cursor-pointer opacity-85' : 'cursor-pointer'}
                 >
                   {(isDone || (isHovered && !isLocked)) && (
                     <circle
@@ -451,13 +451,26 @@ export function PatternMapView({
             })}
           </svg>
 
-          {(hoveredNode || lockedNotice) && (
-            <div className="mt-1 rounded-full border border-[#FFFFFF17] bg-[#FFFFFF0A] px-3.5 py-1.5 font-mono text-[11px] text-[#9A9AB5]">
-              {hoveredNode
-                ? hoveredNode.status === 'locked'
-                  ? `${hoveredNode.name} · Locked (${hoveredNode.focusTip})`
-                  : `${hoveredNode.name} · ${hoveredNode.solvedCount}/${hoveredNode.totalProblems} solved · Click to open`
-                : lockedNotice}
+          {(hoveredNode || lockedNode) && (
+            <div className="mt-1 flex flex-wrap items-center gap-2 rounded-full border border-[#FFFFFF17] bg-[#FFFFFF0A] px-3.5 py-1.5 font-mono text-[11px] text-[#9A9AB5]">
+              <span>
+                {lockedNode && (!hoveredNode || hoveredNode.id === lockedNode.id)
+                  ? `${lockedNode.name} is prerequisite-locked on map`
+                  : hoveredNode
+                    ? hoveredNode.status === 'locked'
+                      ? `${hoveredNode.name} · Locked on map — click to unlock shortcut`
+                      : `${hoveredNode.name} · ${hoveredNode.solvedCount}/${hoveredNode.totalProblems} solved · Click to open`
+                    : ''}
+              </span>
+              {lockedNode && (!hoveredNode || hoveredNode.id === lockedNode.id) && (
+                <button
+                  type="button"
+                  onClick={() => onSelectPattern(lockedNode.id)}
+                  className="cursor-pointer rounded-full border border-[#00F0FF66] bg-[#00F0FF14] px-2.5 py-0.5 font-semibold text-[#00F0FF] hover:bg-[#00F0FF24]"
+                >
+                  Open {lockedNode.name} ({lockedNode.totalProblems}) →
+                </button>
+              )}
             </div>
           )}
         </div>

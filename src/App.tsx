@@ -31,6 +31,7 @@ import type {
 } from './types';
 import { getWhyPatternText } from './utils/hinglish';
 import { getStarterCodeForLanguage } from './utils/languageTemplates';
+import { initAnalytics, trackEvent } from './utils/analytics';
 import {
   applyPatternGuess,
   createEmptyAccuracyStats,
@@ -267,6 +268,10 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    initAnalytics();
+  }, []);
+
+  useEffect(() => {
     void hydrateFromCloud();
     if (!supabase) return;
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -377,11 +382,13 @@ export function App() {
   );
 
   const handleSelectNavTab = (tab: NavTab) => {
+    trackEvent('tab_viewed', { tab });
     setActiveQuiz(null);
     setView(tab);
   };
 
   const handleSelectPattern = (patternId: string) => {
+    trackEvent('pattern_selected', { patternId });
     setActiveQuiz(null);
     setSelectedPatternId(patternId);
     setView('patterns');
@@ -412,6 +419,7 @@ export function App() {
       !guessedSessionIds[prob.id];
 
     if (shouldQuiz) {
+      trackEvent('pattern_quiz_shown', { problemId: prob.id, patternId: prob.patternId, mode: 'gate' });
       setActiveQuiz({
         mode: 'gate',
         problemId: prob.id,
@@ -419,6 +427,7 @@ export function App() {
         drillIndex: 0,
       });
     } else {
+      trackEvent('editor_opened', { problemId: prob.id, patternId: prob.patternId, language });
       setActiveQuiz(null);
       setView('editor');
     }
@@ -436,6 +445,7 @@ export function App() {
       picked.push(source[i]);
     }
     if (picked.length === 0) return;
+    trackEvent('pattern_quiz_shown', { problemId: picked[0], mode: 'drill', count: picked.length });
     setActiveQuiz({
       mode: 'drill',
       problemId: picked[0],
@@ -445,6 +455,12 @@ export function App() {
   };
 
   const handlePatternGuess = (prob: Problem, _chosenPatternId: string, isCorrect: boolean) => {
+    trackEvent('pattern_quiz_answered', {
+      problemId: prob.id,
+      patternId: prob.patternId,
+      isCorrect,
+      mode: activeQuiz?.mode ?? 'gate',
+    });
     setAccuracyStats((prev) => applyPatternGuess(prev, prob.patternId, isCorrect));
     setGuessedSessionIds((prev) => ({ ...prev, [prob.id]: true }));
     if (isCorrect) {
@@ -614,7 +630,25 @@ export function App() {
   };
 
   const toggleExplanationLang = () =>
-    setExplanationLang((prev) => (prev === 'hinglish' ? 'en' : 'hinglish'));
+    setExplanationLang((prev) => {
+      const next = prev === 'hinglish' ? 'en' : 'hinglish';
+      trackEvent('explanation_lang_toggled', { next });
+      return next;
+    });
+
+  const [shareCopied, setShareCopied] = useState(false);
+
+  const handleShareProgress = async () => {
+    const shareText = `Practicing DSA patterns on PatternForge (${totalSolved}/${problems.length} solved, Lv ${level}, ${streakDays}d streak) — Web Worker runner, Hinglish mode, and pattern quiz before coding: https://patternforge-gilt.vercel.app`;
+    trackEvent('share_clicked', { totalSolved, streakDays });
+    try {
+      await navigator.clipboard.writeText(shareText);
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 2500);
+    } catch {
+      // clipboard fallback unavailable
+    }
+  };
 
   const quizProblem = activeQuiz
     ? problems.find((p) => p.id === activeQuiz.problemId) ?? activeProblem
@@ -674,6 +708,10 @@ export function App() {
             onToggleExplanationLang={toggleExplanationLang}
             onGuess={handlePatternGuess}
             onProceedToEditor={() => {
+              if (!guessedSessionIds[quizProblem.id]) {
+                trackEvent('pattern_quiz_skipped', { problemId: quizProblem.id, patternId: quizProblem.patternId });
+              }
+              trackEvent('editor_opened', { problemId: quizProblem.id, patternId: quizProblem.patternId, language });
               setSelectedPatternId(quizProblem.patternId);
               setActiveProblemId(quizProblem.id);
               setActiveQuiz(null);
@@ -816,6 +854,44 @@ export function App() {
               if (count >= 3) setFullSolutionUnlocked(true);
             }}
           />
+        )}
+        {!activeQuiz && view !== 'editor' && (
+          <footer className="relative z-10 mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-[#FFFFFF12] pt-4 font-mono text-[11px] text-[#9A9AB5]">
+            <div className="flex flex-wrap items-center gap-3">
+              <span>PatternForge · Open Source (MIT)</span>
+              <a
+                href="https://github.com/LENGND123/patternforge"
+                target="_blank"
+                rel="noreferrer"
+                className="text-[#00F0FF] hover:underline"
+              >
+                GitHub
+              </a>
+              <a
+                href="https://github.com/LENGND123/patternforge/issues/new/choose"
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-[#F2F2FA]"
+              >
+                Report Bug / Suggest Problem
+              </a>
+              <a
+                href="https://github.com/LENGND123/patternforge/labels/good%20first%20issue"
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-[#F2F2FA]"
+              >
+                Good First Issues
+              </a>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleShareProgress()}
+              className="cursor-pointer rounded-full border border-[#FFFFFF1A] bg-[#FFFFFF08] px-3 py-1 text-[11px] text-[#F2F2FA] transition-colors hover:border-[#00F0FF66] hover:text-[#00F0FF]"
+            >
+              {shareCopied ? 'Copied invite + stats!' : 'Share Progress'}
+            </button>
+          </footer>
         )}
       </div>
 

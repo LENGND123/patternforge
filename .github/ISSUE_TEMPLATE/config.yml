@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Live App (PatternForge)
+    url: https://patternforge-gilt.vercel.app
+    about: Try the live deployed app before opening a report

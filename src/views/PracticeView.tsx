@@ -8,6 +8,7 @@ import type {
   Problem,
   SpacedReviewEntry,
 } from '../types';
+import { trackEvent } from '../utils/analytics';
 import { getUiCopy } from '../utils/hinglish';
 import { getAccuracyPercentage } from '../utils/patternRecognition';
 
@@ -206,7 +207,11 @@ export function PracticeView({
                 key={track.id}
                 type="button"
                 onClick={() =>
-                  setSelectedTrackId((prev) => (prev === track.id ? 'all' : track.id))
+                  setSelectedTrackId((prev) => {
+                    const next = prev === track.id ? 'all' : track.id;
+                    trackEvent('track_selected', { trackId: next });
+                    return next;
+                  })
                 }
                 className={`flex cursor-pointer flex-col gap-2 rounded-[16px] border p-4 text-left transition-all ${
                   active

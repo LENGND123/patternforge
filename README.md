@@ -1,9 +1,14 @@
 # PatternForge
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-00F0FF.svg)](LICENSE)
+
 **Pattern pehchano, phir solve karo.** — **10 patterns, 151 runnable problems** across **JavaScript, Python, C++, and Java**, hidden test suites, "Why this pattern?" insights, interactive pointer visualizers, Gemini 4 AI Tutor integration, and Supabase Auth + Cloud Leaderboard.
 
 **Live App:** https://patternforge-gilt.vercel.app  
-**Repository:** https://github.com/LENGND123/patternforge
+**Repository:** https://github.com/LENGND123/patternforge  
+**Engineering Writeup:** [How I Built a Safe Browser Code Runner (2s Loop Guard + Multi-Lang Judge)](docs/blog-browser-code-runner.md)  
+**Launch Drafts:** [LinkedIn, r/developersIndia & College Share Templates](docs/launch-posts.md)  
+**Contribute:** [CONTRIBUTING.md](CONTRIBUTING.md) · [Good First Issues](https://github.com/LENGND123/patternforge/labels/good%20first%20issue)
 
 ---
 
@@ -76,6 +81,7 @@ patternforge/
 │   │   ├── ProblemEditorView.tsx     # JS/Py/C++/Java switcher, "Why this pattern?", hidden suite, SM-2 rating
 │   │   └── LeaderboardView.tsx       # Cloud / demo podium + This week / All time / Friends (+ @handle)
 │   ├── utils/
+│   │   ├── analytics.ts              # Lightweight PostHog & Plausible drop-off funnel tracker
 │   │   ├── codeEvaluator.ts          # JS suite/custom evaluator + structural comparators
 │   │   ├── codeRunner.ts             # Web Worker orchestrator with 2.0s timeout + termination guard
 │   │   ├── hinglish.ts               # Bilingual EN / HINGLISH localization & pattern insight helper
@@ -99,8 +105,20 @@ patternforge/
 | --- | --- | --- |
 | `VITE_SUPABASE_URL` | Frontend | Supabase project URL (`https://<ref>.supabase.co`) |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Frontend | Supabase anon / publishable key |
+| `VITE_POSTHOG_KEY` *(optional)* | Frontend | PostHog project API key for funnel & drop-off analytics |
+| `VITE_POSTHOG_HOST` *(optional)* | Frontend | PostHog ingest host (defaults to `https://us.i.posthog.com`) |
+| `VITE_PLAUSIBLE_DOMAIN` *(optional)* | Frontend | Plausible site domain for privacy-first custom events |
 | `GEMINI_API_KEY` | Serverless (`api/tutor.ts`) | Google Gemini API key for `gemini-4-hydrogen` tutor hints |
 | `JUDGE0_API_KEY` *(optional)* | Serverless (`api/execute.ts`) | RapidAPI Judge0 key (falls back to Judge0 CE / Piston if unset) |
+
+See [`.env.example`](.env.example).
+
+---
+
+## Open Source & Community
+
+- Licensed under the [MIT License](LICENSE).
+- Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) and open [`good first issue`](https://github.com/LENGND123/patternforge/labels/good%20first%20issue) tasks.
 
 ---
 

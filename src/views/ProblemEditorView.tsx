@@ -8,6 +8,7 @@ import type {
   ReviewQuality,
   SupportedLanguage,
 } from '../types';
+import { trackEvent } from '../utils/analytics';
 import {
   runCustomInputInSandbox,
   runSolutionCodeInSandbox,
@@ -188,7 +189,10 @@ export function ProblemEditorView({
 
   const handleToggleHint = (idx: number) => {
     const wasOpen = openedHints[idx] ?? false;
-    if (!wasOpen) onHintUsed();
+    if (!wasOpen) {
+      onHintUsed();
+      trackEvent('hint_revealed', { problemId: problem.id, type: `hint_${idx + 1}` });
+    }
     setOpenedHints((prev) => {
       const next = [...prev];
       next[idx] = !wasOpen;
@@ -199,6 +203,7 @@ export function ProblemEditorView({
   const handleRevealPseudocode = () => {
     if (!pseudocodeRevealed) {
       onHintUsed();
+      trackEvent('hint_revealed', { problemId: problem.id, type: 'pseudocode' });
     }
     setPseudocodeRevealed((prev) => !prev);
   };
@@ -327,6 +332,12 @@ export function ProblemEditorView({
         }),
       );
       setCompileError(outcome.compileError ?? null);
+      trackEvent('code_run', {
+        problemId: problem.id,
+        language,
+        allPassed: outcome.allPassed,
+        timedOut: Boolean(outcome.timedOut),
+      });
 
       if (!outcome.allPassed) {
         setFailedRuns((prev) => prev + 1);
@@ -381,6 +392,12 @@ export function ProblemEditorView({
 
       setCaseResults(outcome.results);
       setCompileError(outcome.compileError ?? null);
+      trackEvent('code_run', {
+        problemId: problem.id,
+        language,
+        allPassed: outcome.allPassed,
+        timedOut: Boolean(outcome.timedOut),
+      });
 
       const passedCount = outcome.results.filter((r) => r.status === 'pass').length;
       const totalRuntime = outcome.results.reduce((acc, r) => acc + r.runtimeMs, 0);
@@ -393,6 +410,14 @@ export function ProblemEditorView({
             : 'wrong_answer';
 
       onRecordSubmission(verdict, passedCount, problem.testCases.length, totalRuntime, language);
+      trackEvent('code_submit', {
+        problemId: problem.id,
+        language,
+        allPassed: outcome.allPassed,
+        passedCount,
+        totalCount: problem.testCases.length,
+        timedOut: Boolean(outcome.timedOut),
+      });
 
       if (outcome.allPassed) {
         setSelectedCaseId(outcome.results[0]?.id ?? null);
@@ -468,6 +493,7 @@ export function ProblemEditorView({
       });
       setTutorReply(reply);
       setTutorQuery('');
+      trackEvent('tutor_asked', { problemId: problem.id, language, source: reply.source ?? 'rule-based' });
     } finally {
       setTutorLoading(false);
     }

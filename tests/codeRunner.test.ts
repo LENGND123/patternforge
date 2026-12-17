@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PATTERN_NODES, PROBLEMS } from '../src/data/patternForgeData.ts';
 import { PLACEMENT_TRACKS } from '../src/data/placementTracks.ts';
+import { getAnalyticsProviders, getLocalFunnelCounts, trackEvent } from '../src/utils/analytics.ts';
 import {
   runCustomInput,
   runCustomInputInSandbox,
@@ -253,4 +254,44 @@ test('Phase 3: placement tracks, pattern recognition quiz, spaced repetition, an
     getDueReviews(reviews, now).some((r) => r.problemId === 'two-sum'),
     false,
   );
+});
+
+test('Phase 4: analytics helper tracks funnel counters and custom Plausible events safely', () => {
+  const providers = getAnalyticsProviders();
+  assert.equal(typeof providers.posthog, 'boolean');
+  assert.equal(typeof providers.plausible, 'boolean');
+
+  const store = new Map<string, string>();
+  const plausibleCalls: Array<{ name: string; props?: unknown }> = [];
+  const prevWindow = globalThis.window;
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: {
+      location: { href: 'https://patternforge-gilt.vercel.app/', pathname: '/' },
+      localStorage: {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => store.set(k, v),
+      },
+      plausible: (name: string, options?: { props?: unknown }) => {
+        plausibleCalls.push({ name, props: options?.props });
+      },
+    },
+  });
+
+  try {
+    trackEvent('pattern_quiz_answered', { problemId: 'two-sum', isCorrect: true });
+    trackEvent('code_submit', { problemId: 'two-sum', allPassed: true });
+    trackEvent('code_submit', { problemId: 'two-sum', allPassed: true });
+
+    const counts = getLocalFunnelCounts();
+    assert.equal(counts.pattern_quiz_answered, 1);
+    assert.equal(counts.code_submit, 2);
+    assert.equal(plausibleCalls.length, 3);
+    assert.equal(plausibleCalls[0]?.name, 'pattern_quiz_answered');
+  } finally {
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: prevWindow,
+    });
+  }
 });
