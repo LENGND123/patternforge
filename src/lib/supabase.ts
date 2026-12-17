@@ -84,51 +84,6 @@ export async function fetchUserCloudState(
   };
 }
 
-export async function syncProblemProgress(params: {
-  userId: string;
-  problemId: string;
-  patternId: string;
-  xpAwarded: number;
-  newXp: number;
-  newWeeklyXp: number;
-  newSolvedCount: number;
-}): Promise<void> {
-  if (!supabase) return;
-  const nowIso = new Date().toISOString();
-
-  await Promise.all([
-    supabase.from('user_progress').upsert(
-      {
-        user_id: params.userId,
-        problem_id: params.problemId,
-        pattern_id: params.patternId,
-        status: 'solved',
-        xp_awarded: params.xpAwarded,
-        solved_at: nowIso,
-        updated_at: nowIso,
-      },
-      { onConflict: 'user_id,problem_id' },
-    ),
-    supabase
-      .from('profiles')
-      .update({
-        xp: params.newXp,
-        weekly_xp: params.newWeeklyXp,
-        solved_count: params.newSolvedCount,
-        updated_at: nowIso,
-      })
-      .eq('id', params.userId),
-  ]);
-}
-
-export async function syncHintsUsed(userId: string, hintsUsed: number): Promise<void> {
-  if (!supabase) return;
-  await supabase
-    .from('profiles')
-    .update({ hints_used: hintsUsed, updated_at: new Date().toISOString() })
-    .eq('id', userId);
-}
-
 export async function syncUserCode(
   userId: string,
   problemId: string,
@@ -146,27 +101,6 @@ export async function syncUserCode(
     },
     { onConflict: 'user_id,problem_id,language' },
   );
-}
-
-export async function recordSubmission(params: {
-  userId: string;
-  problemId: string;
-  language: SupportedLanguage;
-  verdict: 'accepted' | 'wrong_answer' | 'tle' | 'runtime_error';
-  passedCases: number;
-  totalCases: number;
-  runtimeMs: number;
-}): Promise<void> {
-  if (!supabase) return;
-  await supabase.from('submissions').insert({
-    user_id: params.userId,
-    problem_id: params.problemId,
-    language: params.language,
-    verdict: params.verdict,
-    passed_cases: params.passedCases,
-    total_cases: params.totalCases,
-    runtime_ms: params.runtimeMs,
-  });
 }
 
 export async function fetchCloudLeaderboard(

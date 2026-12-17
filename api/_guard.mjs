@@ -11,6 +11,20 @@ const DEFAULT_ALLOWED_ORIGINS = [
 
 const limiters = new Map();
 const fallbackWindows = new Map();
+const memoryCache = new Map();
+let sharedRedisClient = null;
+
+function getRedisClient() {
+  const hasRedisEnv = Boolean(
+    process.env.UPSTASH_REDIS_REST_URL?.trim() &&
+      process.env.UPSTASH_REDIS_REST_TOKEN?.trim(),
+  );
+  if (!hasRedisEnv) return null;
+  if (!sharedRedisClient) {
+    sharedRedisClient = Redis.fromEnv();
+  }
+  return sharedRedisClient;
+}
 
 function getAllowedOrigins(req) {
   const allowed = new Set(DEFAULT_ALLOWED_ORIGINS);
@@ -59,18 +73,15 @@ export function getClientIp(req) {
 }
 
 function getOrCreateLimiter(prefix, maxRequests = 20) {
-  const hasRedisEnv = Boolean(
-    process.env.UPSTASH_REDIS_REST_URL?.trim() &&
-      process.env.UPSTASH_REDIS_REST_TOKEN?.trim(),
-  );
-  if (!hasRedisEnv) return null;
+  const redis = getRedisClient();
+  if (!redis) return null;
 
   const key = `${prefix}:${maxRequests}`;
   if (!limiters.has(key)) {
     limiters.set(
       key,
       new Ratelimit({
-        redis: Redis.fromEnv(),
+        redis,
         limiter: Ratelimit.slidingWindow(maxRequests, '1 m'),
         prefix: `pf:${prefix}`,
       }),
@@ -164,5 +175,98 @@ export async function verifyOptionalSupabaseBearer(req) {
     return { configured: true, userId: data.user.id };
   } catch {
     return { configured: true, userId: null };
+  }
+}
+
+export async function getCachedJudgeResult(cacheKey) {
+  const fullKey = `pf:judge:${cacheKey}`;
+  const redis = getRedisClient();
+  if (redis) {
+    try {
+      const hit = await redis.get(fullKey);
+      if (hit && typeof hit === 'object') return hit;
+      if (typeof hit === 'string') return JSON.parse(hit);
+    } catch {
+      // fall through to memory cache
+    }
+  }
+
+  const mem = memoryCache.get(fullKey);
+  if (mem && mem.expiresAt > Date.now()) {
+    return mem.value;
+  }
+  if (mem) memoryCache.delete(fullKey);
+  return null;
+}
+
+export async function setCachedJudgeResult(cacheKey, value, ttlSec = 600) {
+  const fullKey = `pf:judge:${cacheKey}`;
+  if (memoryCache.size >= 250) {
+    const oldestKey = memoryCache.keys().next().value;
+    if (oldestKey) memoryCache.delete(oldestKey);
+  }
+  memoryCache.set(fullKey, {
+    value,
+    expiresAt: Date.now() + ttlSec * 1000,
+  });
+
+  const redis = getRedisClient();
+  if (redis) {
+    try {
+      await redis.set(fullKey, JSON.stringify(value), { ex: ttlSec });
+    } catch {
+      // non-fatal cache write failure
+    }
+  }
+}
+
+export async function recordVerifiedSubmissionToSupabase({
+  req,
+  problemId,
+  patternId,
+  language,
+  passed,
+  passedCases,
+  totalCases,
+  runtimeMs,
+  xpReward,
+}) {
+  const supabaseUrl =
+    process.env.SUPABASE_URL?.trim() || process.env.VITE_SUPABASE_URL?.trim();
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+
+  if (!supabaseUrl || !serviceRoleKey) {
+    return { synced: false };
+  }
+
+  const auth = await verifyOptionalSupabaseBearer(req);
+  if (!auth.userId) {
+    return { synced: false };
+  }
+
+  try {
+    const admin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data, error } = await admin.rpc('record_submission', {
+      p_user_id: auth.userId,
+      p_problem_id: problemId,
+      p_pattern_id: patternId,
+      p_language: language,
+      p_passed: passed,
+      p_passed_cases: passedCases,
+      p_total_cases: totalCases,
+      p_runtime_ms: runtimeMs,
+      p_xp_reward: xpReward,
+    });
+    if (error) {
+      return { synced: false, error: error.message };
+    }
+    return { synced: true, ...(data ?? {}) };
+  } catch (err) {
+    return {
+      synced: false,
+      error: err instanceof Error ? err.message : 'RPC failed',
+    };
   }
 }

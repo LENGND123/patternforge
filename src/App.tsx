@@ -10,10 +10,7 @@ import {
 import {
   fetchUserCloudState,
   isSupabaseConfigured,
-  recordSubmission,
   supabase,
-  syncHintsUsed,
-  syncProblemProgress,
   syncUserCode,
 } from './lib/supabase';
 import type {
@@ -481,35 +478,41 @@ export function App() {
     setReviewsByProblemId((prev) => recordReviewOutcome(prev, problemId, quality));
   }, []);
 
-  const handleProblemSolved = (problemId: string, xpReward: number) => {
+  const handleProblemSolved = (
+    problemId: string,
+    xpReward: number,
+    serverSync?: {
+      synced?: boolean;
+      awarded_xp?: number;
+      xp?: number;
+      weekly_xp?: number;
+      solved_count?: number;
+    },
+  ) => {
     const nextSolvedIds = solvedIds.includes(problemId) ? solvedIds : [...solvedIds, problemId];
-    const nextXp = xp + Math.max(0, xpReward);
     setSolvedIds(nextSolvedIds);
-    if (xpReward > 0) {
-      setXp(nextXp);
-    }
-    if (userProfile) {
-      const prob = problems.find((p) => p.id === problemId);
-      const nextWeekly = (userProfile.weeklyXp ?? 0) + Math.max(0, xpReward);
+
+    if (serverSync?.synced) {
+      if (typeof serverSync.xp === 'number') setXp(serverSync.xp);
       setUserProfile((prev) =>
         prev
           ? {
               ...prev,
-              xp: nextXp,
-              weeklyXp: nextWeekly,
-              solvedCount: nextSolvedIds.length,
+              xp: typeof serverSync.xp === 'number' ? serverSync.xp : prev.xp,
+              weeklyXp:
+                typeof serverSync.weekly_xp === 'number' ? serverSync.weekly_xp : prev.weeklyXp,
+              solvedCount:
+                typeof serverSync.solved_count === 'number'
+                  ? serverSync.solved_count
+                  : nextSolvedIds.length,
             }
           : prev,
       );
-      void syncProblemProgress({
-        userId: userProfile.id,
-        problemId,
-        patternId: prob?.patternId ?? activeProblem.patternId,
-        xpAwarded: Math.max(0, xpReward),
-        newXp: nextXp,
-        newWeeklyXp: nextWeekly,
-        newSolvedCount: nextSolvedIds.length,
-      });
+      return;
+    }
+
+    if (xpReward > 0) {
+      setXp((prev) => prev + xpReward);
     }
   };
 
@@ -520,9 +523,6 @@ export function App() {
       ...prev,
       [activeProblem.patternId]: (prev[activeProblem.patternId] ?? 0) + 1,
     }));
-    if (userProfile) {
-      void syncHintsUsed(userProfile.id, nextHints);
-    }
   };
 
   const handleSendChat = useCallback(
@@ -829,18 +829,10 @@ export function App() {
                 void syncUserCode(userProfile.id, pid, lang, next);
               }
             }}
-            onRecordSubmission={(verdict, passedCases, totalCases, runtimeMs, lang) => {
-              if (userProfile) {
-                void recordSubmission({
-                  userId: userProfile.id,
-                  problemId: activeProblem.id,
-                  language: lang,
-                  verdict,
-                  passedCases,
-                  totalCases,
-                  runtimeMs,
-                });
-              }
+            getAuthToken={async () => {
+              if (!supabase) return null;
+              const { data } = await supabase.auth.getSession();
+              return data.session?.access_token ?? null;
             }}
             onStruggleDetected={handleStruggleDetected}
             onScheduleReview={handleScheduleReview}

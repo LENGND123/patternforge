@@ -1,12 +1,20 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { enforcePostOriginAndRateLimit } from './_guard.mjs';
+import {
+  enforcePostOriginAndRateLimit,
+  getCachedJudgeResult,
+  recordVerifiedSubmissionToSupabase,
+  setCachedJudgeResult,
+} from './_guard.mjs';
 import { buildJudgeProgram, parseArgsArray, parseJudgeStdout } from './_judge.mjs';
 
-type JudgeLanguage = 'python' | 'cpp' | 'java';
+type JudgeLanguage = 'javascript' | 'python' | 'cpp' | 'java';
 
 interface CatalogProblem {
+  patternId: string;
   fnName: string;
+  xpReward: number;
   paramTypes: string[];
   returnType: string;
   compareMode: 'exact' | 'unordered-nested' | 'unordered-groups';
@@ -35,19 +43,24 @@ interface ExecuteRequestBody {
 }
 
 const JUDGE0_LANG_IDS: Record<JudgeLanguage, number> = {
-  python: 71, // Python 3.8+
-  cpp: 54,    // C++ (GCC 9.2.0)
-  java: 62,   // Java (OpenJDK 13.0.1)
+  javascript: 97, // JavaScript (Node.js 20.17.0)
+  python: 71,     // Python 3.8+
+  cpp: 54,        // C++ (GCC 9.2.0)
+  java: 62,       // Java (OpenJDK 13.0.1)
 };
 
 const PISTON_RUNTIMES: Record<
   JudgeLanguage,
   { language: string; version: string; fileName: string }
 > = {
+  javascript: { language: 'javascript', version: '18.15.0', fileName: 'main.js' },
   python: { language: 'python', version: '3.10.0', fileName: 'main.py' },
   cpp: { language: 'c++', version: '10.2.0', fileName: 'main.cpp' },
   java: { language: 'java', version: '15.0.2', fileName: 'Main.java' },
 };
+
+const RUNNER_BUSY_MESSAGE = 'Runner busy, try again in a minute';
+const JUDGE_CACHE_TTL_SEC = 600;
 
 interface RawExecOutcome {
   ok: boolean;
@@ -78,7 +91,7 @@ async function runViaJudge0(
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 14000);
+  const timer = setTimeout(() => controller.abort(), 14_000);
   try {
     const start = Date.now();
     const response = await fetch(`${baseUrl}/submissions?base64_encoded=false&wait=true`, {
@@ -103,8 +116,8 @@ async function runViaJudge0(
       status?: { id?: number; description?: string };
     };
     const statusId = data.status?.id ?? 0;
-    const timedOut = statusId === 5; // Time Limit Exceeded in Judge0
-    const compileError = statusId === 6; // Compilation Error
+    const timedOut = statusId === 5;
+    const compileError = statusId === 6;
     return {
       ok: !compileError && !timedOut && statusId === 3,
       provider: rapidKey ? 'judge0-rapidapi' : 'judge0-ce',
@@ -126,7 +139,7 @@ async function runViaPiston(
 ): Promise<RawExecOutcome> {
   const rt = PISTON_RUNTIMES[language];
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 14000);
+  const timer = setTimeout(() => controller.abort(), 14_000);
   try {
     const start = Date.now();
     const response = await fetch('https://emkc.org/api/v2/piston/execute', {
@@ -136,8 +149,8 @@ async function runViaPiston(
         language: rt.language,
         version: rt.version,
         files: [{ name: rt.fileName, content: sourceCode }],
-        compile_timeout: 10000,
-        run_timeout: 3500,
+        compile_timeout: 10_000,
+        run_timeout: 3_500,
       }),
       signal: controller.signal,
     });
@@ -149,7 +162,10 @@ async function runViaPiston(
       run?: { stdout?: string; stderr?: string; code?: number; signal?: string };
     };
     const elapsed = Date.now() - start;
-    const compileErr = data.compile && data.compile.code !== 0 ? data.compile.stderr || data.compile.stdout || 'Compilation failed' : '';
+    const compileErr =
+      data.compile && data.compile.code !== 0
+        ? data.compile.stderr || data.compile.stdout || 'Compilation failed'
+        : '';
     const timedOut = data.run?.signal === 'SIGKILL';
     return {
       ok: !compileErr && !timedOut && (data.run?.code ?? 1) === 0,
@@ -190,6 +206,26 @@ async function executeSource(
   };
 }
 
+function buildCacheKey(params: {
+  problemId: string;
+  language: JudgeLanguage;
+  code: string;
+  includeHidden: boolean;
+  customRawArgs?: string;
+}): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify([
+        params.problemId,
+        params.language,
+        params.code,
+        params.includeHidden,
+        params.customRawArgs ?? '',
+      ]),
+    )
+    .digest('hex');
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   const allowed = await enforcePostOriginAndRateLimit(req, res, {
     prefix: 'execute',
@@ -203,7 +239,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (typeof code !== 'string' || code.length === 0 || code.length > 20_000) {
     return res.status(400).json({ error: 'Invalid code' });
   }
-  if (typeof language !== 'string' || !['python', 'cpp', 'java'].includes(language)) {
+  if (typeof language !== 'string' || !['javascript', 'python', 'cpp', 'java'].includes(language)) {
     return res.status(400).json({ error: 'Unsupported language' });
   }
   if (typeof problemId !== 'string' || !Object.prototype.hasOwnProperty.call(CATALOG, problemId)) {
@@ -215,6 +251,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const problem = CATALOG[problemId];
   const validLang = language as JudgeLanguage;
+  const cacheKey = buildCacheKey({
+    problemId,
+    language: validLang,
+    code,
+    includeHidden: Boolean(includeHidden),
+    customRawArgs,
+  });
 
   // Custom input run
   if (typeof customRawArgs === 'string') {
@@ -230,6 +273,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       });
     }
 
+    const cachedCustom = (await getCachedJudgeResult(cacheKey)) as Record<string, unknown> | null;
+    if (cachedCustom) {
+      return res.status(200).json({ ...cachedCustom, cached: true });
+    }
+
     const source = buildJudgeProgram(
       { fnName: problem.fnName, paramTypes: problem.paramTypes, returnType: problem.returnType },
       validLang,
@@ -238,17 +286,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     );
     const raw = await executeSource(source, validLang);
     if (raw.provider === 'unavailable') {
-      return res.status(200).json({
+      return res.status(503).json({
         ok: false,
+        busy: true,
         outputDisplay: '',
         logs: [],
         runtimeMs: 0,
-        error: `Remote ${validLang.toUpperCase()} judge is temporarily unavailable (${raw.stderr}). JavaScript still runs locally in the Web Worker sandbox.`,
+        error: RUNNER_BUSY_MESSAGE,
         provider: 'unavailable',
       });
     }
     if (raw.compileOutput || raw.timedOut || (!raw.ok && raw.stderr)) {
-      return res.status(200).json({
+      const errPayload = {
         ok: false,
         outputDisplay: '',
         logs: [],
@@ -258,96 +307,138 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           ? 'Time Limit Exceeded (3.0s CPU cap)'
           : raw.compileOutput || raw.stderr || raw.statusDescription || 'Runtime Error',
         provider: raw.provider,
-      });
+      };
+      await setCachedJudgeResult(cacheKey, errPayload, JUDGE_CACHE_TTL_SEC);
+      return res.status(200).json(errPayload);
     }
 
     const parsed = parseJudgeStdout(raw.stdout, [{ id: 999, expected: null }], 'exact', raw.runtimeMs);
     const single = parsed.results[0];
-    return res.status(200).json({
+    const okPayload = {
       ok: !single?.error && single?.actualDisplay !== 'No output',
       outputDisplay: single?.actualDisplay ?? '',
       logs: single?.logs ?? [],
       runtimeMs: raw.runtimeMs,
       error: single?.error,
       provider: raw.provider,
-    });
+    };
+    await setCachedJudgeResult(cacheKey, okPayload, JUDGE_CACHE_TTL_SEC);
+    return res.status(200).json(okPayload);
   }
 
-  // Test suite run (visible only on Run, visible + hidden on Submit)
+  // Test suite run (visible only on Run, visible + server hidden cases on Submit)
   const targetCases = includeHidden
     ? problem.testCases
     : problem.testCases.filter((tc) => !tc.hidden);
 
-  const source = buildJudgeProgram(
-    { fnName: problem.fnName, paramTypes: problem.paramTypes, returnType: problem.returnType },
-    validLang,
-    code,
-    targetCases.map((tc) => ({ id: tc.id, args: tc.args })),
-  );
+  let payload = (await getCachedJudgeResult(cacheKey)) as {
+    results: CaseResult[];
+    allPassed: boolean;
+    provider: string;
+    timedOut?: boolean;
+    compileError?: string;
+    cached?: boolean;
+  } | null;
 
-  const raw = await executeSource(source, validLang);
+  if (payload) {
+    payload = { ...payload, cached: true };
+  } else {
+    const source = buildJudgeProgram(
+      { fnName: problem.fnName, paramTypes: problem.paramTypes, returnType: problem.returnType },
+      validLang,
+      code,
+      targetCases.map((tc) => ({ id: tc.id, args: tc.args })),
+    );
 
-  if (raw.provider === 'unavailable') {
-    const emptyResults: CaseResult[] = targetCases.map((tc) => ({
-      id: tc.id,
-      status: 'fail',
-      actualDisplay: 'Judge offline',
-      logs: [],
-      runtimeMs: 0,
-      error: 'Remote judge unavailable',
-    }));
-    return res.status(200).json({
-      results: emptyResults,
-      allPassed: false,
-      provider: 'unavailable',
-      compileError: `Remote ${validLang.toUpperCase()} judge is temporarily unavailable (${raw.stderr}).`,
-    });
-  }
+    const raw = await executeSource(source, validLang);
 
-  if (raw.compileOutput || raw.timedOut || (!raw.ok && raw.stderr && !raw.stdout.includes('__PF_CASE__'))) {
-    const errMsg = raw.timedOut
-      ? 'Time Limit Exceeded (3.0s CPU cap)'
-      : raw.compileOutput || raw.stderr || raw.statusDescription || 'Runtime Error';
-    const failResults: CaseResult[] = targetCases.map((tc) => ({
-      id: tc.id,
-      status: 'fail',
-      actualDisplay: raw.timedOut ? 'TLE' : 'Error',
-      logs: [],
-      runtimeMs: raw.runtimeMs,
-      error: errMsg,
-    }));
-    return res.status(200).json({
-      results: failResults,
-      allPassed: false,
-      provider: raw.provider,
-      timedOut: raw.timedOut,
-      compileError: errMsg,
-    });
-  }
-
-  const evaluated = parseJudgeStdout(
-    raw.stdout,
-    targetCases.map((tc) => ({ id: tc.id, expected: tc.expected })),
-    problem.compareMode ?? 'exact',
-    raw.runtimeMs,
-  );
-
-  // Redact hidden case details before sending to browser
-  const sanitizedResults = (evaluated.results as CaseResult[]).map((r: CaseResult) => {
-    const tc = targetCases.find((c) => c.id === r.id);
-    if (tc?.hidden) {
-      return {
-        ...r,
-        actualDisplay: r.status === 'pass' ? 'Hidden test passed' : 'Hidden test failed',
+    if (raw.provider === 'unavailable') {
+      const idleResults: CaseResult[] = targetCases.map((tc) => ({
+        id: tc.id,
+        status: 'idle',
+        actualDisplay: '—',
         logs: [],
+        runtimeMs: 0,
+      }));
+      return res.status(503).json({
+        results: idleResults,
+        allPassed: false,
+        busy: true,
+        provider: 'unavailable',
+        compileError: RUNNER_BUSY_MESSAGE,
+      });
+    }
+
+    if (raw.compileOutput || raw.timedOut || (!raw.ok && raw.stderr && !raw.stdout.includes('__PF_CASE__'))) {
+      const errMsg = raw.timedOut
+        ? 'Time Limit Exceeded (3.0s CPU cap)'
+        : raw.compileOutput || raw.stderr || raw.statusDescription || 'Runtime Error';
+      const failResults: CaseResult[] = targetCases.map((tc) => ({
+        id: tc.id,
+        status: 'fail',
+        actualDisplay: raw.timedOut ? 'TLE' : 'Error',
+        logs: [],
+        runtimeMs: raw.runtimeMs,
+        error: errMsg,
+      }));
+      payload = {
+        results: failResults,
+        allPassed: false,
+        provider: raw.provider,
+        timedOut: raw.timedOut,
+        compileError: errMsg,
+      };
+    } else {
+      const evaluated = parseJudgeStdout(
+        raw.stdout,
+        targetCases.map((tc) => ({ id: tc.id, expected: tc.expected })),
+        problem.compareMode ?? 'exact',
+        raw.runtimeMs,
+      );
+
+      // Redact hidden case details before caching or sending to browser
+      const sanitizedResults = (evaluated.results as CaseResult[]).map((r: CaseResult) => {
+        const tc = targetCases.find((c) => c.id === r.id);
+        if (tc?.hidden) {
+          return {
+            ...r,
+            actualDisplay: r.status === 'pass' ? 'Hidden test passed' : 'Hidden test failed',
+            logs: [],
+          };
+        }
+        return r;
+      });
+
+      payload = {
+        results: sanitizedResults,
+        allPassed: evaluated.allPassed,
+        provider: raw.provider,
       };
     }
-    return r;
-  });
+
+    await setCachedJudgeResult(cacheKey, payload, JUDGE_CACHE_TTL_SEC);
+  }
+
+  // Authoritative server-side submission & XP award on leaderboard-counting Submit
+  let serverSync: Record<string, unknown> | undefined;
+  if (includeHidden) {
+    const passedCount = payload.results.filter((r) => r.status === 'pass').length;
+    const totalRuntime = payload.results.reduce((acc, r) => acc + r.runtimeMs, 0);
+    serverSync = await recordVerifiedSubmissionToSupabase({
+      req,
+      problemId,
+      patternId: problem.patternId,
+      language: validLang,
+      passed: payload.allPassed,
+      passedCases: passedCount,
+      totalCases: targetCases.length,
+      runtimeMs: totalRuntime,
+      xpReward: problem.xpReward,
+    });
+  }
 
   return res.status(200).json({
-    results: sanitizedResults,
-    allPassed: evaluated.allPassed,
-    provider: raw.provider,
+    ...payload,
+    ...(serverSync ? { serverSync } : {}),
   });
 }

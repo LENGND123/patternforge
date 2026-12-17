@@ -60,6 +60,7 @@ export interface Problem {
   solutionCode: string;
   starterByLang?: Partial<Record<SupportedLanguage, string>>;
   testCases: TestCase[];
+  hiddenCaseCount?: number;
   xpReward: number;
   compareMode?: 'exact' | 'unordered-nested' | 'unordered-groups';
 }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { PATTERN_NODES, PROBLEMS } from '../src/data/patternForgeData.ts';
 import { PLACEMENT_TRACKS } from '../src/data/placementTracks.ts';
@@ -14,7 +15,11 @@ import {
   buildJudgeProgram,
   parseJudgeStdout,
 } from '../api/_judge.mjs';
-import { enforcePostOriginAndRateLimit } from '../api/_guard.mjs';
+import {
+  enforcePostOriginAndRateLimit,
+  getCachedJudgeResult,
+  setCachedJudgeResult,
+} from '../api/_guard.mjs';
 import { getPatternLocalization, getWhyPatternText } from '../src/utils/hinglish.ts';
 import { getStarterCodeForLanguage, resolveSignature } from '../src/utils/languageTemplates.ts';
 import {
@@ -30,7 +35,11 @@ import {
   recordStruggleEvent,
 } from '../src/utils/spacedRepetition.ts';
 
-test('dataset has 10 patterns and 150+ problems with hidden cases and whyPattern', () => {
+const HIDDEN_CASES = JSON.parse(
+  readFileSync(new URL('../server/hiddenCases.json', import.meta.url), 'utf8'),
+) as Record<string, Array<{ id: number; args: unknown[]; expected: unknown }>>;
+
+test('dataset has 10 patterns, 150+ problems, server-only hidden cases, and whyPattern', () => {
   assert.equal(PATTERN_NODES.length, 10);
   assert.equal(PROBLEMS.length >= 150, true, `Expected >= 150 problems, got ${PROBLEMS.length}`);
 
@@ -39,9 +48,15 @@ test('dataset has 10 patterns and 150+ problems with hidden cases and whyPattern
     assert.equal(ids.has(problem.id), false, `Duplicate problem id: ${problem.id}`);
     ids.add(problem.id);
     assert.ok(problem.whyPattern.trim().length > 10, `Missing whyPattern on ${problem.id}`);
-    const hiddenCount = problem.testCases.filter((tc) => tc.hidden).length;
-    assert.equal(hiddenCount >= 1, true, `Expected hidden test cases on ${problem.id}`);
-    assert.equal(problem.testCases.some((tc) => !tc.hidden), true, `Expected visible test cases on ${problem.id}`);
+    // Client bundle must NEVER contain hidden test case objects
+    assert.equal(
+      problem.testCases.some((tc) => tc.hidden),
+      false,
+      `Found hidden test case inside client src bundle for ${problem.id}`,
+    );
+    const serverHidden = HIDDEN_CASES[problem.id] ?? [];
+    assert.equal(serverHidden.length >= 1, true, `Expected server hidden cases for ${problem.id}`);
+    assert.equal(problem.testCases.length >= 1, true, `Expected visible cases for ${problem.id}`);
 
     for (const lang of ['javascript', 'python', 'cpp', 'java'] as const) {
       const code = getStarterCodeForLanguage(problem, lang);
@@ -50,12 +65,22 @@ test('dataset has 10 patterns and 150+ problems with hidden cases and whyPattern
   }
 });
 
-test('every problem solutionCode passes all of its testCases', () => {
+test('every problem solutionCode passes all visible and server-only hidden cases', () => {
   for (const problem of PROBLEMS) {
+    const serverHidden = (HIDDEN_CASES[problem.id] ?? []).map((hc) => ({
+      id: hc.id,
+      label: `Hidden ${hc.id}`,
+      args: hc.args,
+      inputDisplay: 'hidden',
+      expected: hc.expected,
+      expectedDisplay: 'hidden',
+      hidden: true,
+    }));
+    const fullSuite = [...problem.testCases, ...serverHidden];
     const outcome = runSolutionCode(
       problem.solutionCode,
       problem.fnName,
-      problem.testCases,
+      fullSuite,
       problem.compareMode ?? 'exact',
     );
     assert.equal(
@@ -178,11 +203,11 @@ test('Web Worker sandbox handles worker errors cleanly', async () => {
   assert.equal(outcome.compileError, 'Out of memory');
 });
 
-test('judgeHarness generates Python/C++/Java drivers for all 151 problems and parses stdout markers', () => {
+test('judgeHarness generates JS/Python/C++/Java drivers for all 151 problems and caches results', async () => {
   for (const problem of PROBLEMS) {
     const sig = resolveSignature(problem);
     const cases = problem.testCases.slice(0, 2).map((tc) => ({ id: tc.id, args: tc.args }));
-    for (const lang of ['python', 'cpp', 'java'] as const) {
+    for (const lang of ['javascript', 'python', 'cpp', 'java'] as const) {
       const src = buildJudgeProgram(
         { fnName: problem.fnName, paramTypes: sig.paramTypes, returnType: sig.returnType },
         lang,
@@ -193,6 +218,10 @@ test('judgeHarness generates Python/C++/Java drivers for all 151 problems and pa
       assert.ok(src.includes('__PF_CASE__'), `Judge driver for ${problem.id} (${lang}) missing marker`);
     }
   }
+
+  await setCachedJudgeResult('cache-test-key', { allPassed: true, provider: 'judge0-ce' }, 60);
+  const hit = await getCachedJudgeResult('cache-test-key');
+  assert.deepEqual(hit, { allPassed: true, provider: 'judge0-ce' });
 
   const parsed = parseJudgeStdout(
     'debug line\n__PF_CASE__1__3\n__PF_CASE__2__[1,2]\n',

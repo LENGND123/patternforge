@@ -90,10 +90,12 @@ patternforge/
 │   │   └── spacedRepetition.ts       # Struggle-aware SM-2 review scheduler
 │   └── workers/
 │       └── codeSandbox.worker.ts     # Isolated Worker thread running codeEvaluator
+├── server/
+│   └── hiddenCases.json              # Server-only hidden test cases (excluded from client Vite bundle)
 ├── api/
-│   ├── _guard.mjs                    # POST-only, Origin allowlist, Upstash Redis rate limit, Supabase JWT check
-│   ├── _judge.mjs                    # Python/C++/Java single-shot test driver generator & stdout parser
-│   └── judge-catalog.json            # Generated problem/hidden-case catalog loaded at runtime
+│   ├── _guard.mjs                    # POST-only, Origin allowlist, Upstash Redis rate limit, cache, Supabase RPC
+│   ├── _judge.mjs                    # JS/Python/C++/Java single-shot test driver generator & stdout parser
+│   └── judge-catalog.json            # Generated visible + hidden catalog loaded server-side only
 └── tests/
     └── codeRunner.test.ts            # Node test suite verifying 151 problems, tracks, SM-2, quiz & Worker timeout
 ```
@@ -114,7 +116,8 @@ patternforge/
 | `TUTOR_REQUIRE_AUTH` *(optional)* | Serverless (`api/tutor.ts`) | Set `true` to require verified Supabase login (`Authorization: Bearer`) for AI tutor |
 | `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Serverless (`api/*.ts`) | Upstash Redis credentials for distributed `20 req/min` sliding-window rate limiting |
 | `ALLOWED_ORIGINS` *(optional)* | Serverless (`api/*.ts`) | Comma-separated extra allowed origins (auto-allows `https://patternforge-gilt.vercel.app` & Vercel host) |
-| `JUDGE0_API_KEY` *(optional)* | Serverless (`api/execute.ts`) | RapidAPI Judge0 key (falls back to Judge0 CE / Piston if unset) |
+| `JUDGE0_API_KEY` *(recommended)* | Serverless (`api/execute.ts`) | RapidAPI Judge0 key for reliable multi-language judging + 10m result caching |
+| `SUPABASE_SERVICE_ROLE_KEY` | Serverless (`api/execute.ts`) | Calls `SECURITY DEFINER` `public.record_submission()` RPC after server verification |
 
 See [`.env.example`](.env.example).
 

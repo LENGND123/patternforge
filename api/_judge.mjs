@@ -178,6 +178,28 @@ function toJavaLiteral(value, type) {
 }
 
 export function buildJudgeProgram(spec, language, userCode, cases) {
+  if (language === 'javascript') {
+    const serializedCases = JSON.stringify(cases.map((c) => ({ id: c.id, args: c.args })));
+    return `'use strict';
+${userCode}
+
+(function __pfRun() {
+  const fn = typeof ${spec.fnName} === 'function' ? ${spec.fnName} : null;
+  if (!fn) {
+    throw new Error(${JSON.stringify(`Function "${spec.fnName}" not found.`)});
+  }
+  const cases = ${serializedCases};
+  for (const tc of cases) {
+    const clonedArgs = tc.args.map((a) =>
+      typeof structuredClone === 'function' ? structuredClone(a) : JSON.parse(JSON.stringify(a)),
+    );
+    const res = fn(...clonedArgs);
+    process.stdout.write(${JSON.stringify(CASE_MARKER_PREFIX)} + tc.id + '__' + JSON.stringify(res) + '\\n');
+  }
+})();
+`;
+  }
+
   if (language === 'python') {
     const serializedCases = JSON.stringify(cases.map((c) => ({ id: c.id, args: c.args })));
     const safeJsonLiteral = JSON.stringify(serializedCases);

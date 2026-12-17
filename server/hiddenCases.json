@@ -1,0 +1,4303 @@
+{
+  "longest-substring-without-repeating": [
+    {
+      "id": 5,
+      "args": [
+        ""
+      ],
+      "expected": 0
+    },
+    {
+      "id": 6,
+      "args": [
+        "dvdf"
+      ],
+      "expected": 3
+    }
+  ],
+  "maximum-average-subarray-i": [
+    {
+      "id": 5,
+      "args": [
+        [
+          7,
+          4,
+          5,
+          8,
+          8,
+          3,
+          9,
+          8,
+          7,
+          6
+        ],
+        7
+      ],
+      "expected": 7
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          3,
+          3,
+          3
+        ],
+        3
+      ],
+      "expected": 3
+    }
+  ],
+  "best-time-to-buy-and-sell-stock": [
+    {
+      "id": 5,
+      "args": [
+        [
+          3,
+          8,
+          1,
+          9
+        ]
+      ],
+      "expected": 8
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          5
+        ]
+      ],
+      "expected": 0
+    }
+  ],
+  "contains-duplicate-ii": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2,
+          1
+        ],
+        0
+      ],
+      "expected": false
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          4,
+          1,
+          2,
+          3,
+          1,
+          5
+        ],
+        3
+      ],
+      "expected": true
+    }
+  ],
+  "minimum-window-substring": [
+    {
+      "id": 5,
+      "args": [
+        "aaflslflsldkalskaaa",
+        "aaa"
+      ],
+      "expected": "aaa"
+    },
+    {
+      "id": 6,
+      "args": [
+        "cabwefgewcwaefgcf",
+        "cae"
+      ],
+      "expected": "cwae"
+    }
+  ],
+  "permutation-in-string": [
+    {
+      "id": 5,
+      "args": [
+        "a",
+        "ab"
+      ],
+      "expected": true
+    },
+    {
+      "id": 6,
+      "args": [
+        "abcd",
+        "abc"
+      ],
+      "expected": false
+    }
+  ],
+  "longest-repeating-character-replacement": [
+    {
+      "id": 5,
+      "args": [
+        "BAAA",
+        0
+      ],
+      "expected": 3
+    },
+    {
+      "id": 6,
+      "args": [
+        "ABBB",
+        2
+      ],
+      "expected": 4
+    }
+  ],
+  "fruit-into-baskets": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1
+        ]
+      ],
+      "expected": 1
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "expected": 2
+    }
+  ],
+  "subarrays-with-k-different-integers": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2
+        ],
+        1
+      ],
+      "expected": 2
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          2,
+          1,
+          2,
+          1,
+          2
+        ],
+        2
+      ],
+      "expected": 10
+    }
+  ],
+  "minimum-size-subarray-sum": [
+    {
+      "id": 5,
+      "args": [
+        6,
+        [
+          10,
+          2,
+          3
+        ]
+      ],
+      "expected": 1
+    },
+    {
+      "id": 6,
+      "args": [
+        100,
+        [
+          50,
+          50
+        ]
+      ],
+      "expected": 2
+    }
+  ],
+  "max-consecutive-ones-iii": [
+    {
+      "id": 5,
+      "args": [
+        [
+          0,
+          1,
+          0
+        ],
+        1
+      ],
+      "expected": 2
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          0,
+          0,
+          0
+        ],
+        3
+      ],
+      "expected": 3
+    }
+  ],
+  "find-all-anagrams-in-a-string": [
+    {
+      "id": 5,
+      "args": [
+        "baa",
+        "aa"
+      ],
+      "expected": [
+        1
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        "aaaa",
+        "a"
+      ],
+      "expected": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "subarray-product-less-than-k": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2,
+          3
+        ],
+        1
+      ],
+      "expected": 0
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          2,
+          5,
+          6
+        ],
+        20
+      ],
+      "expected": 4
+    }
+  ],
+  "longest-subarray-of-1s-after-deleting-one-element": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1
+        ]
+      ],
+      "expected": 0
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          0,
+          1,
+          0,
+          1
+        ]
+      ],
+      "expected": 2
+    }
+  ],
+  "sliding-window-maximum": [
+    {
+      "id": 5,
+      "args": [
+        [
+          7,
+          2,
+          4
+        ],
+        2
+      ],
+      "expected": [
+        7,
+        4
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          -1
+        ],
+        1
+      ],
+      "expected": [
+        1,
+        -1
+      ]
+    }
+  ],
+  "maximum-subarray": [
+    {
+      "id": 5,
+      "args": [
+        [
+          -5,
+          -2,
+          -9
+        ]
+      ],
+      "expected": -2
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          3,
+          -2,
+          5,
+          -1
+        ]
+      ],
+      "expected": 6
+    },
+    {
+      "id": 7,
+      "args": [
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "expected": 0
+    }
+  ],
+  "product-of-array-except-self": [
+    {
+      "id": 5,
+      "args": [
+        [
+          5,
+          2,
+          10
+        ]
+      ],
+      "expected": [
+        20,
+        50,
+        10
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          -1,
+          1,
+          -1
+        ]
+      ],
+      "expected": [
+        1,
+        -1,
+        1,
+        -1
+      ]
+    }
+  ],
+  "move-zeroes": [
+    {
+      "id": 5,
+      "args": [
+        [
+          4,
+          0,
+          5,
+          0,
+          0,
+          2
+        ]
+      ],
+      "expected": [
+        4,
+        5,
+        2,
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "expected": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "running-sum-of-1d-array": [
+    {
+      "id": 5,
+      "args": [
+        [
+          0,
+          -1,
+          1,
+          0
+        ]
+      ],
+      "expected": [
+        0,
+        -1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          10,
+          20,
+          30
+        ]
+      ],
+      "expected": [
+        10,
+        30,
+        60
+      ]
+    }
+  ],
+  "find-pivot-index": [
+    {
+      "id": 5,
+      "args": [
+        [
+          0
+        ]
+      ],
+      "expected": 0
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          -1,
+          5
+        ]
+      ],
+      "expected": 2
+    }
+  ],
+  "majority-element": [
+    {
+      "id": 5,
+      "args": [
+        [
+          9,
+          9,
+          8,
+          9,
+          7,
+          9,
+          2
+        ]
+      ],
+      "expected": 9
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          -1,
+          -1,
+          2
+        ]
+      ],
+      "expected": -1
+    }
+  ],
+  "rotate-array": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2,
+          3,
+          4
+        ],
+        4
+      ],
+      "expected": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          10,
+          20,
+          30
+        ],
+        1
+      ],
+      "expected": [
+        30,
+        10,
+        20
+      ]
+    }
+  ],
+  "best-time-to-buy-and-sell-stock-ii": [
+    {
+      "id": 5,
+      "args": [
+        [
+          2,
+          1,
+          2,
+          0,
+          1
+        ]
+      ],
+      "expected": 2
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          3,
+          3,
+          5,
+          0,
+          0,
+          3,
+          1,
+          4
+        ]
+      ],
+      "expected": 8
+    }
+  ],
+  "missing-number": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1
+        ]
+      ],
+      "expected": 0
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "expected": 0
+    }
+  ],
+  "max-consecutive-ones": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          1,
+          1,
+          1
+        ]
+      ],
+      "expected": 4
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          0,
+          1,
+          1,
+          0,
+          1
+        ]
+      ],
+      "expected": 2
+    }
+  ],
+  "merge-intervals": [
+    {
+      "id": 5,
+      "args": [
+        [
+          [
+            5,
+            7
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            3,
+            6
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          7
+        ]
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          [
+            2,
+            3
+          ]
+        ]
+      ],
+      "expected": [
+        [
+          2,
+          3
+        ]
+      ]
+    }
+  ],
+  "insert-interval": [
+    {
+      "id": 5,
+      "args": [
+        [
+          [
+            3,
+            5
+          ]
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          5
+        ]
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          [
+            1,
+            2
+          ]
+        ],
+        [
+          3,
+          5
+        ]
+      ],
+      "expected": [
+        [
+          1,
+          2
+        ],
+        [
+          3,
+          5
+        ]
+      ]
+    }
+  ],
+  "maximum-product-subarray": [
+    {
+      "id": 5,
+      "args": [
+        [
+          0,
+          2
+        ]
+      ],
+      "expected": 2
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          2,
+          -5,
+          -2,
+          -4,
+          3
+        ]
+      ],
+      "expected": 24
+    }
+  ],
+  "spiral-matrix": [
+    {
+      "id": 5,
+      "args": [
+        [
+          [
+            1
+          ],
+          [
+            2
+          ],
+          [
+            3
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          [
+            1,
+            2,
+            3
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "first-missing-positive": [
+    {
+      "id": 5,
+      "args": [
+        [
+          2,
+          1
+        ]
+      ],
+      "expected": 3
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          1
+        ]
+      ],
+      "expected": 2
+    }
+  ],
+  "two-sum": [
+    {
+      "id": 5,
+      "args": [
+        [
+          0,
+          4,
+          3,
+          0
+        ],
+        0
+      ],
+      "expected": [
+        0,
+        3
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          5,
+          9
+        ],
+        14
+      ],
+      "expected": [
+        1,
+        2
+      ]
+    }
+  ],
+  "valid-anagram": [
+    {
+      "id": 5,
+      "args": [
+        "aacc",
+        "ccac"
+      ],
+      "expected": false
+    },
+    {
+      "id": 6,
+      "args": [
+        "",
+        ""
+      ],
+      "expected": true
+    }
+  ],
+  "group-anagrams": [
+    {
+      "id": 5,
+      "args": [
+        [
+          "abc",
+          "bca",
+          "cab",
+          "xyz"
+        ]
+      ],
+      "expected": [
+        [
+          "abc",
+          "bca",
+          "cab"
+        ],
+        [
+          "xyz"
+        ]
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          "",
+          ""
+        ]
+      ],
+      "expected": [
+        [
+          "",
+          ""
+        ]
+      ]
+    }
+  ],
+  "contains-duplicate": [
+    {
+      "id": 5,
+      "args": [
+        [
+          -1,
+          -1
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          10,
+          20,
+          30,
+          40
+        ]
+      ],
+      "expected": false
+    }
+  ],
+  "longest-consecutive-sequence": [
+    {
+      "id": 5,
+      "args": [
+        [
+          10,
+          30,
+          20
+        ]
+      ],
+      "expected": 1
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          -3,
+          -2,
+          -1,
+          0,
+          5
+        ]
+      ],
+      "expected": 4
+    }
+  ],
+  "top-k-frequent-elements": [
+    {
+      "id": 5,
+      "args": [
+        [
+          -1,
+          -1,
+          -2,
+          -2,
+          -2
+        ],
+        1
+      ],
+      "expected": [
+        -2
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          3,
+          0,
+          1,
+          0
+        ],
+        1
+      ],
+      "expected": [
+        0
+      ]
+    }
+  ],
+  "subarray-sum-equals-k": [
+    {
+      "id": 5,
+      "args": [
+        [
+          -1,
+          -1,
+          1
+        ],
+        0
+      ],
+      "expected": 1
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          5
+        ],
+        5
+      ],
+      "expected": 1
+    }
+  ],
+  "ransom-note": [
+    {
+      "id": 5,
+      "args": [
+        "",
+        "abc"
+      ],
+      "expected": true
+    },
+    {
+      "id": 6,
+      "args": [
+        "zzz",
+        "zz"
+      ],
+      "expected": false
+    }
+  ],
+  "isomorphic-strings": [
+    {
+      "id": 5,
+      "args": [
+        "ab",
+        "aa"
+      ],
+      "expected": false
+    },
+    {
+      "id": 6,
+      "args": [
+        "a",
+        "z"
+      ],
+      "expected": true
+    }
+  ],
+  "word-pattern": [
+    {
+      "id": 5,
+      "args": [
+        "abc",
+        "one two three"
+      ],
+      "expected": true
+    },
+    {
+      "id": 6,
+      "args": [
+        "ab",
+        "x"
+      ],
+      "expected": false
+    }
+  ],
+  "first-unique-character-in-a-string": [
+    {
+      "id": 5,
+      "args": [
+        "aadadaad"
+      ],
+      "expected": -1
+    },
+    {
+      "id": 6,
+      "args": [
+        "abcab"
+      ],
+      "expected": 2
+    }
+  ],
+  "intersection-of-two-arrays": [
+    {
+      "id": 5,
+      "args": [
+        [],
+        [
+          1,
+          2
+        ]
+      ],
+      "expected": []
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          3,
+          1,
+          2
+        ],
+        [
+          2,
+          3,
+          1
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "happy-number": [
+    {
+      "id": 5,
+      "args": [
+        4
+      ],
+      "expected": false
+    },
+    {
+      "id": 6,
+      "args": [
+        100
+      ],
+      "expected": true
+    }
+  ],
+  "continuous-subarray-sum": [
+    {
+      "id": 5,
+      "args": [
+        [
+          5,
+          0,
+          0,
+          0
+        ],
+        3
+      ],
+      "expected": true
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          0
+        ],
+        2
+      ],
+      "expected": false
+    }
+  ],
+  "contiguous-array": [
+    {
+      "id": 5,
+      "args": [
+        [
+          0,
+          1,
+          1,
+          0,
+          1,
+          1,
+          1,
+          0
+        ]
+      ],
+      "expected": 4
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          0
+        ]
+      ],
+      "expected": 0
+    }
+  ],
+  "valid-palindrome": [
+    {
+      "id": 5,
+      "args": [
+        "Madam, I'm Adam"
+      ],
+      "expected": true
+    },
+    {
+      "id": 6,
+      "args": [
+        "12321"
+      ],
+      "expected": true
+    }
+  ],
+  "container-with-most-water": [
+    {
+      "id": 5,
+      "args": [
+        [
+          2,
+          3,
+          4,
+          5,
+          18,
+          17,
+          6
+        ]
+      ],
+      "expected": 17
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          0,
+          5,
+          5
+        ]
+      ],
+      "expected": 5
+    }
+  ],
+  "3sum": [
+    {
+      "id": 5,
+      "args": [
+        [
+          -1,
+          0,
+          1,
+          0
+        ]
+      ],
+      "expected": [
+        [
+          -1,
+          0,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          2,
+          -2,
+          -1
+        ]
+      ],
+      "expected": []
+    }
+  ],
+  "two-sum-ii-input-array-is-sorted": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2,
+          3,
+          4,
+          4,
+          9
+        ],
+        8
+      ],
+      "expected": [
+        4,
+        5
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          -10,
+          -3,
+          0,
+          5,
+          12
+        ],
+        2
+      ],
+      "expected": [
+        1,
+        5
+      ]
+    }
+  ],
+  "squares-of-a-sorted-array": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "expected": [
+        1,
+        4,
+        9
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          -2,
+          0,
+          2
+        ]
+      ],
+      "expected": [
+        0,
+        4,
+        4
+      ]
+    }
+  ],
+  "remove-duplicates-from-sorted-array": [
+    {
+      "id": 5,
+      "args": [
+        [
+          2,
+          2,
+          2,
+          2
+        ]
+      ],
+      "expected": 1
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          -3,
+          -1,
+          0,
+          0,
+          2
+        ]
+      ],
+      "expected": 4
+    }
+  ],
+  "reverse-string": [
+    {
+      "id": 5,
+      "args": [
+        []
+      ],
+      "expected": []
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          "x",
+          "y",
+          "z"
+        ]
+      ],
+      "expected": [
+        "z",
+        "y",
+        "x"
+      ]
+    }
+  ],
+  "sort-colors": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          1,
+          1
+        ]
+      ],
+      "expected": [
+        1,
+        1,
+        1
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          2,
+          0
+        ]
+      ],
+      "expected": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "trapping-rain-water": [
+    {
+      "id": 5,
+      "args": [
+        [
+          3,
+          0,
+          3
+        ]
+      ],
+      "expected": 3
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          5,
+          2,
+          1,
+          2,
+          1,
+          5
+        ]
+      ],
+      "expected": 14
+    }
+  ],
+  "is-subsequence": [
+    {
+      "id": 5,
+      "args": [
+        "acb",
+        "ahbgdc"
+      ],
+      "expected": false
+    },
+    {
+      "id": 6,
+      "args": [
+        "a",
+        ""
+      ],
+      "expected": false
+    }
+  ],
+  "valid-palindrome-ii": [
+    {
+      "id": 5,
+      "args": [
+        "aguokepatgbnvfqmgmlcupuufxoohdfpgjdmysgvhmvffcnqxjjxqncffvmhvgsymdjgpfdhooxfuupuculmgmqfvnbgtapekouga"
+      ],
+      "expected": true
+    },
+    {
+      "id": 6,
+      "args": [
+        "abcdef"
+      ],
+      "expected": false
+    }
+  ],
+  "4sum": [
+    {
+      "id": 5,
+      "args": [
+        [
+          -2,
+          -1,
+          1,
+          2
+        ],
+        0
+      ],
+      "expected": [
+        [
+          -2,
+          -1,
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          1,
+          1,
+          1
+        ],
+        5
+      ],
+      "expected": []
+    }
+  ],
+  "boats-to-save-people": [
+    {
+      "id": 5,
+      "args": [
+        [
+          2,
+          4
+        ],
+        5
+      ],
+      "expected": 2
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          1,
+          1,
+          1
+        ],
+        2
+      ],
+      "expected": 2
+    }
+  ],
+  "remove-element": [
+    {
+      "id": 5,
+      "args": [
+        [
+          4,
+          5
+        ],
+        6
+      ],
+      "expected": 2
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          2
+        ],
+        3
+      ],
+      "expected": 1
+    }
+  ],
+  "backspace-string-compare": [
+    {
+      "id": 5,
+      "args": [
+        "bxj##tw",
+        "bxo#j##tw"
+      ],
+      "expected": true
+    },
+    {
+      "id": 6,
+      "args": [
+        "abc#",
+        "ab"
+      ],
+      "expected": true
+    }
+  ],
+  "binary-search-classic": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          3,
+          5,
+          7
+        ],
+        1
+      ],
+      "expected": 0
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          3,
+          5,
+          7
+        ],
+        8
+      ],
+      "expected": -1
+    }
+  ],
+  "find-minimum-in-rotated-sorted-array": [
+    {
+      "id": 5,
+      "args": [
+        [
+          5,
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "expected": 1
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1
+        ]
+      ],
+      "expected": 1
+    }
+  ],
+  "search-in-rotated-sorted-array": [
+    {
+      "id": 5,
+      "args": [
+        [
+          3,
+          1
+        ],
+        1
+      ],
+      "expected": 1
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          6,
+          7,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        4
+      ],
+      "expected": 5
+    }
+  ],
+  "search-insert-position": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1
+        ],
+        0
+      ],
+      "expected": 0
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1
+        ],
+        2
+      ],
+      "expected": 1
+    }
+  ],
+  "find-first-and-last-position": [
+    {
+      "id": 5,
+      "args": [
+        [
+          2,
+          2,
+          2,
+          2
+        ],
+        2
+      ],
+      "expected": [
+        0,
+        3
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          2,
+          3
+        ],
+        2
+      ],
+      "expected": [
+        1,
+        1
+      ]
+    }
+  ],
+  "find-peak-element": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "expected": 2
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          5,
+          2
+        ]
+      ],
+      "expected": 1
+    }
+  ],
+  "koko-eating-bananas": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          1,
+          1,
+          1
+        ],
+        4
+      ],
+      "expected": 1
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          312884470
+        ],
+        312884469
+      ],
+      "expected": 2
+    }
+  ],
+  "capacity-to-ship-packages-within-d-days": [
+    {
+      "id": 5,
+      "args": [
+        [
+          5,
+          5,
+          5,
+          5
+        ],
+        2
+      ],
+      "expected": 10
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          2,
+          3
+        ],
+        3
+      ],
+      "expected": 3
+    }
+  ],
+  "sqrtx": [
+    {
+      "id": 5,
+      "args": [
+        2147395599
+      ],
+      "expected": 46339
+    },
+    {
+      "id": 6,
+      "args": [
+        16
+      ],
+      "expected": 4
+    }
+  ],
+  "search-a-2d-matrix": [
+    {
+      "id": 5,
+      "args": [
+        [
+          [
+            1
+          ],
+          [
+            3
+          ],
+          [
+            5
+          ]
+        ],
+        5
+      ],
+      "expected": true
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          [
+            2,
+            4
+          ],
+          [
+            6,
+            8
+          ]
+        ],
+        1
+      ],
+      "expected": false
+    }
+  ],
+  "single-element-in-a-sorted-array": [
+    {
+      "id": 5,
+      "args": [
+        [
+          0,
+          1,
+          1
+        ]
+      ],
+      "expected": 0
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          4,
+          4,
+          5,
+          6,
+          6
+        ]
+      ],
+      "expected": 5
+    }
+  ],
+  "find-smallest-letter-greater-than-target": [
+    {
+      "id": 5,
+      "args": [
+        [
+          "a",
+          "b"
+        ],
+        "z"
+      ],
+      "expected": "a"
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          "e",
+          "e",
+          "g"
+        ],
+        "e"
+      ],
+      "expected": "g"
+    }
+  ],
+  "median-of-two-sorted-arrays": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          3,
+          8
+        ],
+        [
+          7,
+          9,
+          10,
+          11
+        ]
+      ],
+      "expected": 8
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "expected": 0
+    }
+  ],
+  "split-array-largest-sum": [
+    {
+      "id": 5,
+      "args": [
+        [
+          2,
+          3,
+          1,
+          2,
+          4,
+          3
+        ],
+        5
+      ],
+      "expected": 4
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          5,
+          5,
+          5,
+          5
+        ],
+        2
+      ],
+      "expected": 10
+    }
+  ],
+  "peak-index-in-a-mountain-array": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          3,
+          5,
+          7,
+          6,
+          4
+        ]
+      ],
+      "expected": 3
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          0,
+          1,
+          2,
+          3,
+          2
+        ]
+      ],
+      "expected": 3
+    }
+  ],
+  "kth-missing-positive-number": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          3
+        ],
+        1
+      ],
+      "expected": 2
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          3,
+          10
+        ],
+        5
+      ],
+      "expected": 6
+    }
+  ],
+  "reverse-linked-list": [
+    {
+      "id": 5,
+      "args": [
+        [
+          10,
+          20,
+          30
+        ]
+      ],
+      "expected": [
+        30,
+        20,
+        10
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          -1,
+          0,
+          1
+        ]
+      ],
+      "expected": [
+        1,
+        0,
+        -1
+      ]
+    }
+  ],
+  "merge-two-sorted-lists": [
+    {
+      "id": 5,
+      "args": [
+        [
+          -3,
+          0
+        ],
+        [
+          -2,
+          4
+        ]
+      ],
+      "expected": [
+        -3,
+        -2,
+        0,
+        4
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1
+        ],
+        []
+      ],
+      "expected": [
+        1
+      ]
+    }
+  ],
+  "middle-of-the-linked-list": [
+    {
+      "id": 5,
+      "args": [
+        [
+          7,
+          8,
+          9
+        ]
+      ],
+      "expected": [
+        8,
+        9
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          4,
+          5,
+          6,
+          7
+        ]
+      ],
+      "expected": [
+        6,
+        7
+      ]
+    }
+  ],
+  "remove-nth-node-from-end-of-list": [
+    {
+      "id": 5,
+      "args": [
+        [
+          10,
+          20,
+          30
+        ],
+        3
+      ],
+      "expected": [
+        20,
+        30
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          4,
+          5,
+          6,
+          7
+        ],
+        1
+      ],
+      "expected": [
+        4,
+        5,
+        6
+      ]
+    }
+  ],
+  "remove-duplicates-from-sorted-list": [
+    {
+      "id": 5,
+      "args": [
+        [
+          -1,
+          -1,
+          0,
+          2,
+          2
+        ]
+      ],
+      "expected": [
+        -1,
+        0,
+        2
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "palindrome-linked-list": [
+    {
+      "id": 5,
+      "args": [
+        []
+      ],
+      "expected": true
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          0,
+          1,
+          1
+        ]
+      ],
+      "expected": false
+    }
+  ],
+  "odd-even-linked-list": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2
+        ]
+      ],
+      "expected": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          10,
+          20,
+          30,
+          40
+        ]
+      ],
+      "expected": [
+        10,
+        30,
+        20,
+        40
+      ]
+    }
+  ],
+  "reorder-list": [
+    {
+      "id": 5,
+      "args": [
+        []
+      ],
+      "expected": []
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "expected": [
+        1,
+        3,
+        2
+      ]
+    }
+  ],
+  "rotate-list": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2
+        ],
+        2
+      ],
+      "expected": [
+        1,
+        2
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          5,
+          6,
+          7
+        ],
+        1
+      ],
+      "expected": [
+        7,
+        5,
+        6
+      ]
+    }
+  ],
+  "swap-nodes-in-pairs": [
+    {
+      "id": 5,
+      "args": [
+        [
+          5,
+          6
+        ]
+      ],
+      "expected": [
+        6,
+        5
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      ],
+      "expected": [
+        2,
+        1,
+        4,
+        3,
+        6,
+        5
+      ]
+    }
+  ],
+  "remove-linked-list-elements": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2,
+          3
+        ],
+        4
+      ],
+      "expected": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          6,
+          1,
+          6
+        ],
+        6
+      ],
+      "expected": [
+        1
+      ]
+    }
+  ],
+  "partition-list": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          1
+        ],
+        5
+      ],
+      "expected": [
+        1,
+        1
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          5,
+          4,
+          3
+        ],
+        2
+      ],
+      "expected": [
+        5,
+        4,
+        3
+      ]
+    }
+  ],
+  "add-two-numbers-reversed": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          8
+        ],
+        [
+          0
+        ]
+      ],
+      "expected": [
+        1,
+        8
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          5
+        ],
+        [
+          5
+        ]
+      ],
+      "expected": [
+        0,
+        1
+      ]
+    }
+  ],
+  "remove-duplicates-from-sorted-list-ii": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2,
+          2
+        ]
+      ],
+      "expected": [
+        1
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "linked-list-cycle-check": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1
+        ],
+        0
+      ],
+      "expected": true
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          2,
+          3,
+          4
+        ],
+        -1
+      ],
+      "expected": false
+    }
+  ],
+  "valid-parentheses": [
+    {
+      "id": 5,
+      "args": [
+        "(("
+      ],
+      "expected": false
+    },
+    {
+      "id": 6,
+      "args": [
+        "]"
+      ],
+      "expected": false
+    }
+  ],
+  "daily-temperatures": [
+    {
+      "id": 5,
+      "args": [
+        [
+          50
+        ]
+      ],
+      "expected": [
+        0
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          55,
+          55,
+          60
+        ]
+      ],
+      "expected": [
+        2,
+        1,
+        0
+      ]
+    }
+  ],
+  "evaluate-reverse-polish-notation": [
+    {
+      "id": 5,
+      "args": [
+        [
+          "3",
+          "4",
+          "-"
+        ]
+      ],
+      "expected": -1
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          "-6",
+          "3",
+          "/"
+        ]
+      ],
+      "expected": -2
+    }
+  ],
+  "minimum-add-to-make-parentheses-valid": [
+    {
+      "id": 5,
+      "args": [
+        ""
+      ],
+      "expected": 0
+    },
+    {
+      "id": 6,
+      "args": [
+        ")("
+      ],
+      "expected": 2
+    }
+  ],
+  "remove-all-adjacent-duplicates-in-string": [
+    {
+      "id": 5,
+      "args": [
+        "abba"
+      ],
+      "expected": ""
+    },
+    {
+      "id": 6,
+      "args": [
+        "abcd"
+      ],
+      "expected": "abcd"
+    }
+  ],
+  "asteroid-collision": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          -1,
+          -2,
+          -2
+        ]
+      ],
+      "expected": [
+        -2,
+        -2
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          5
+        ]
+      ],
+      "expected": [
+        5
+      ]
+    }
+  ],
+  "next-greater-element-i": [
+    {
+      "id": 5,
+      "args": [
+        [
+          2
+        ],
+        [
+          2,
+          1,
+          3
+        ]
+      ],
+      "expected": [
+        3
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          5,
+          4
+        ],
+        [
+          5,
+          4,
+          3
+        ]
+      ],
+      "expected": [
+        -1,
+        -1
+      ]
+    }
+  ],
+  "largest-rectangle-in-histogram": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "expected": 9
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          6,
+          2,
+          5,
+          4,
+          5,
+          1,
+          6
+        ]
+      ],
+      "expected": 12
+    }
+  ],
+  "baseball-game": [
+    {
+      "id": 5,
+      "args": [
+        [
+          "-5",
+          "D",
+          "+"
+        ]
+      ],
+      "expected": -30
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          "3",
+          "6",
+          "+",
+          "D"
+        ]
+      ],
+      "expected": 36
+    }
+  ],
+  "simplify-path": [
+    {
+      "id": 5,
+      "args": [
+        "/a/./b/../../c/"
+      ],
+      "expected": "/c"
+    },
+    {
+      "id": 6,
+      "args": [
+        "/.../a/../b/c/../d/./"
+      ],
+      "expected": "/.../b/d"
+    }
+  ],
+  "decode-string": [
+    {
+      "id": 5,
+      "args": [
+        "10[a]"
+      ],
+      "expected": "aaaaaaaaaa"
+    },
+    {
+      "id": 6,
+      "args": [
+        "2[a2[b]]"
+      ],
+      "expected": "abbabb"
+    }
+  ],
+  "validate-stack-sequences": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2,
+          3
+        ],
+        [
+          3,
+          1,
+          2
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          2,
+          1,
+          0
+        ],
+        [
+          1,
+          2,
+          0
+        ]
+      ],
+      "expected": true
+    }
+  ],
+  "score-of-parentheses": [
+    {
+      "id": 5,
+      "args": [
+        "((()))"
+      ],
+      "expected": 4
+    },
+    {
+      "id": 6,
+      "args": [
+        "()(()())"
+      ],
+      "expected": 5
+    }
+  ],
+  "remove-k-digits": [
+    {
+      "id": 5,
+      "args": [
+        "112",
+        1
+      ],
+      "expected": "11"
+    },
+    {
+      "id": 6,
+      "args": [
+        "12345",
+        2
+      ],
+      "expected": "123"
+    }
+  ],
+  "car-fleet": [
+    {
+      "id": 5,
+      "args": [
+        10,
+        [
+          6,
+          8
+        ],
+        [
+          3,
+          2
+        ]
+      ],
+      "expected": 2
+    },
+    {
+      "id": 6,
+      "args": [
+        10,
+        [
+          0,
+          4,
+          2
+        ],
+        [
+          2,
+          1,
+          3
+        ]
+      ],
+      "expected": 1
+    }
+  ],
+  "maximum-depth-of-binary-tree": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "expected": 3
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          2,
+          -1,
+          3
+        ]
+      ],
+      "expected": 3
+    }
+  ],
+  "invert-binary-tree": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2,
+          -1
+        ]
+      ],
+      "expected": [
+        1,
+        -1,
+        2
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          5,
+          3,
+          8,
+          1,
+          4,
+          7,
+          9
+        ]
+      ],
+      "expected": [
+        5,
+        8,
+        3,
+        9,
+        7,
+        4,
+        1
+      ]
+    }
+  ],
+  "same-tree": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          -1
+        ],
+        [
+          1
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          5,
+          6
+        ],
+        [
+          5,
+          7
+        ]
+      ],
+      "expected": false
+    }
+  ],
+  "symmetric-tree": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2,
+          2
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "expected": false
+    }
+  ],
+  "binary-tree-level-order-traversal": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          -1,
+          2
+        ]
+      ],
+      "expected": [
+        [
+          1
+        ],
+        [
+          2
+        ]
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          5,
+          3,
+          8,
+          1,
+          4
+        ]
+      ],
+      "expected": [
+        [
+          5
+        ],
+        [
+          3,
+          8
+        ],
+        [
+          1,
+          4
+        ]
+      ]
+    }
+  ],
+  "binary-tree-inorder-traversal": [
+    {
+      "id": 5,
+      "args": [
+        [
+          2,
+          1,
+          3
+        ]
+      ],
+      "expected": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          10,
+          5,
+          -1,
+          2
+        ]
+      ],
+      "expected": [
+        2,
+        5,
+        10
+      ]
+    }
+  ],
+  "diameter-of-binary-tree": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2,
+          3,
+          4,
+          5,
+          -1,
+          -1,
+          6
+        ]
+      ],
+      "expected": 4
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "expected": 2
+    }
+  ],
+  "balanced-binary-tree": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1
+        ]
+      ],
+      "expected": true
+    }
+  ],
+  "path-sum": [
+    {
+      "id": 5,
+      "args": [
+        [
+          5
+        ],
+        5
+      ],
+      "expected": true
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          2,
+          3
+        ],
+        4
+      ],
+      "expected": true
+    }
+  ],
+  "validate-binary-search-tree": [
+    {
+      "id": 5,
+      "args": [
+        [
+          2,
+          2,
+          2
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          8,
+          3,
+          10,
+          1,
+          6,
+          -1,
+          14
+        ]
+      ],
+      "expected": true
+    }
+  ],
+  "lowest-common-ancestor-of-a-bst": [
+    {
+      "id": 5,
+      "args": [
+        [
+          6,
+          2,
+          8,
+          0,
+          4,
+          7,
+          9
+        ],
+        0,
+        4
+      ],
+      "expected": 2
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          6,
+          2,
+          8,
+          0,
+          4,
+          7,
+          9
+        ],
+        0,
+        9
+      ],
+      "expected": 6
+    }
+  ],
+  "kth-smallest-element-in-a-bst": [
+    {
+      "id": 5,
+      "args": [
+        [
+          5,
+          3,
+          6,
+          2,
+          4,
+          -1,
+          -1,
+          1
+        ],
+        6
+      ],
+      "expected": 6
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          4,
+          2,
+          6,
+          1,
+          3
+        ],
+        4
+      ],
+      "expected": 4
+    }
+  ],
+  "binary-tree-right-side-view": [
+    {
+      "id": 5,
+      "args": [
+        [
+          5
+        ]
+      ],
+      "expected": [
+        5
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "expected": [
+        1,
+        3,
+        4
+      ]
+    }
+  ],
+  "count-good-nodes-in-binary-tree": [
+    {
+      "id": 5,
+      "args": [
+        [
+          9,
+          3,
+          6
+        ]
+      ],
+      "expected": 1
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          2,
+          3,
+          4,
+          5
+        ]
+      ],
+      "expected": 5
+    }
+  ],
+  "binary-tree-maximum-path-sum": [
+    {
+      "id": 5,
+      "args": [
+        [
+          5,
+          4,
+          8,
+          11,
+          -1001,
+          13,
+          4
+        ]
+      ],
+      "expected": 41
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          -2,
+          -1,
+          -3
+        ]
+      ],
+      "expected": -1
+    }
+  ],
+  "number-of-islands": [
+    {
+      "id": 5,
+      "args": [
+        [
+          [
+            "1",
+            "0",
+            "1"
+          ],
+          [
+            "0",
+            "1",
+            "0"
+          ],
+          [
+            "1",
+            "0",
+            "1"
+          ]
+        ]
+      ],
+      "expected": 5
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          [
+            "1",
+            "1"
+          ],
+          [
+            "1",
+            "1"
+          ]
+        ]
+      ],
+      "expected": 1
+    }
+  ],
+  "max-area-of-island": [
+    {
+      "id": 5,
+      "args": [
+        [
+          [
+            1
+          ]
+        ]
+      ],
+      "expected": 1
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          [
+            1,
+            0,
+            1
+          ],
+          [
+            1,
+            0,
+            1
+          ]
+        ]
+      ],
+      "expected": 2
+    }
+  ],
+  "flood-fill": [
+    {
+      "id": 5,
+      "args": [
+        [
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        0,
+        0,
+        4
+      ],
+      "expected": [
+        [
+          4,
+          2
+        ],
+        [
+          2,
+          1
+        ]
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          [
+            1,
+            1
+          ],
+          [
+            1,
+            1
+          ]
+        ],
+        0,
+        1,
+        7
+      ],
+      "expected": [
+        [
+          7,
+          7
+        ],
+        [
+          7,
+          7
+        ]
+      ]
+    }
+  ],
+  "find-if-path-exists-in-graph": [
+    {
+      "id": 5,
+      "args": [
+        5,
+        [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            3,
+            4
+          ]
+        ],
+        0,
+        4
+      ],
+      "expected": true
+    },
+    {
+      "id": 6,
+      "args": [
+        2,
+        [],
+        0,
+        1
+      ],
+      "expected": false
+    }
+  ],
+  "number-of-provinces": [
+    {
+      "id": 5,
+      "args": [
+        [
+          [
+            1,
+            0,
+            1
+          ],
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            1,
+            0,
+            1
+          ]
+        ]
+      ],
+      "expected": 2
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          [
+            1,
+            1,
+            0,
+            0
+          ],
+          [
+            1,
+            1,
+            1,
+            0
+          ],
+          [
+            0,
+            1,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            1
+          ]
+        ]
+      ],
+      "expected": 2
+    }
+  ],
+  "course-schedule": [
+    {
+      "id": 5,
+      "args": [
+        3,
+        [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            0
+          ]
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "id": 6,
+      "args": [
+        3,
+        [
+          [
+            1,
+            0
+          ],
+          [
+            2,
+            0
+          ]
+        ]
+      ],
+      "expected": true
+    }
+  ],
+  "course-schedule-ii": [
+    {
+      "id": 5,
+      "args": [
+        4,
+        [
+          [
+            1,
+            0
+          ],
+          [
+            2,
+            1
+          ],
+          [
+            3,
+            2
+          ]
+        ]
+      ],
+      "expected": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        3,
+        [
+          [
+            0,
+            1
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            0
+          ]
+        ]
+      ],
+      "expected": []
+    }
+  ],
+  "rotting-oranges": [
+    {
+      "id": 5,
+      "args": [
+        [
+          [
+            0
+          ]
+        ]
+      ],
+      "expected": 0
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          [
+            2,
+            1,
+            1,
+            2
+          ]
+        ]
+      ],
+      "expected": 1
+    }
+  ],
+  "shortest-path-in-binary-matrix": [
+    {
+      "id": 5,
+      "args": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            1
+          ]
+        ]
+      ],
+      "expected": -1
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          [
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            1
+          ],
+          [
+            1,
+            0,
+            0
+          ]
+        ]
+      ],
+      "expected": 3
+    }
+  ],
+  "is-graph-bipartite": [
+    {
+      "id": 5,
+      "args": [
+        [
+          []
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          [
+            1
+          ],
+          [
+            0
+          ],
+          [
+            3
+          ],
+          [
+            2
+          ]
+        ]
+      ],
+      "expected": true
+    }
+  ],
+  "keys-and-rooms": [
+    {
+      "id": 5,
+      "args": [
+        [
+          [],
+          [
+            0
+          ]
+        ]
+      ],
+      "expected": false
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          [
+            2
+          ],
+          [
+            0
+          ],
+          [
+            1
+          ]
+        ]
+      ],
+      "expected": true
+    }
+  ],
+  "find-the-town-judge": [
+    {
+      "id": 5,
+      "args": [
+        3,
+        [
+          [
+            1,
+            2
+          ],
+          [
+            2,
+            3
+          ]
+        ]
+      ],
+      "expected": -1
+    },
+    {
+      "id": 6,
+      "args": [
+        4,
+        [
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            2,
+            3
+          ],
+          [
+            2,
+            4
+          ],
+          [
+            4,
+            3
+          ]
+        ]
+      ],
+      "expected": 3
+    }
+  ],
+  "redundant-connection": [
+    {
+      "id": 5,
+      "args": [
+        [
+          [
+            2,
+            3
+          ],
+          [
+            1,
+            2
+          ],
+          [
+            1,
+            4
+          ],
+          [
+            3,
+            4
+          ]
+        ]
+      ],
+      "expected": [
+        3,
+        4
+      ]
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          [
+            1,
+            4
+          ],
+          [
+            3,
+            4
+          ],
+          [
+            1,
+            3
+          ],
+          [
+            1,
+            2
+          ]
+        ]
+      ],
+      "expected": [
+        1,
+        3
+      ]
+    }
+  ],
+  "network-delay-time": [
+    {
+      "id": 5,
+      "args": [
+        [],
+        1,
+        1
+      ],
+      "expected": 0
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          [
+            1,
+            2,
+            5
+          ],
+          [
+            1,
+            3,
+            1
+          ],
+          [
+            3,
+            2,
+            2
+          ]
+        ],
+        3,
+        1
+      ],
+      "expected": 3
+    }
+  ],
+  "cheapest-flights-within-k-stops": [
+    {
+      "id": 5,
+      "args": [
+        3,
+        [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            1,
+            2,
+            2
+          ]
+        ],
+        0,
+        2,
+        0
+      ],
+      "expected": -1
+    },
+    {
+      "id": 6,
+      "args": [
+        3,
+        [
+          [
+            0,
+            1,
+            2
+          ],
+          [
+            1,
+            2,
+            2
+          ]
+        ],
+        0,
+        2,
+        1
+      ],
+      "expected": 4
+    }
+  ],
+  "climbing-stairs": [
+    {
+      "id": 5,
+      "args": [
+        6
+      ],
+      "expected": 13
+    },
+    {
+      "id": 6,
+      "args": [
+        10
+      ],
+      "expected": 89
+    }
+  ],
+  "min-cost-climbing-stairs": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "expected": 4
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          10,
+          1,
+          10
+        ]
+      ],
+      "expected": 1
+    }
+  ],
+  "house-robber": [
+    {
+      "id": 5,
+      "args": [
+        [
+          0,
+          0,
+          0
+        ]
+      ],
+      "expected": 0
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          10,
+          2,
+          3,
+          20
+        ]
+      ],
+      "expected": 30
+    }
+  ],
+  "house-robber-ii": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          3,
+          1,
+          3,
+          100
+        ]
+      ],
+      "expected": 103
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          200,
+          3,
+          140,
+          20,
+          10
+        ]
+      ],
+      "expected": 340
+    }
+  ],
+  "coin-change": [
+    {
+      "id": 5,
+      "args": [
+        [
+          2,
+          5,
+          10
+        ],
+        1
+      ],
+      "expected": -1
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          5,
+          10,
+          25
+        ],
+        30
+      ],
+      "expected": 2
+    }
+  ],
+  "coin-change-ii": [
+    {
+      "id": 5,
+      "args": [
+        4,
+        [
+          1,
+          2
+        ]
+      ],
+      "expected": 3
+    },
+    {
+      "id": 6,
+      "args": [
+        6,
+        [
+          1,
+          2,
+          3
+        ]
+      ],
+      "expected": 7
+    }
+  ],
+  "longest-increasing-subsequence": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2,
+          3,
+          4
+        ]
+      ],
+      "expected": 4
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          4,
+          10,
+          4,
+          3,
+          8,
+          9
+        ]
+      ],
+      "expected": 3
+    }
+  ],
+  "longest-common-subsequence": [
+    {
+      "id": 5,
+      "args": [
+        "oxcpqrsvwf",
+        "shmtulqrypy"
+      ],
+      "expected": 2
+    },
+    {
+      "id": 6,
+      "args": [
+        "a",
+        "a"
+      ],
+      "expected": 1
+    }
+  ],
+  "unique-paths": [
+    {
+      "id": 5,
+      "args": [
+        1,
+        10
+      ],
+      "expected": 1
+    },
+    {
+      "id": 6,
+      "args": [
+        4,
+        4
+      ],
+      "expected": 20
+    }
+  ],
+  "word-break": [
+    {
+      "id": 5,
+      "args": [
+        "cars",
+        [
+          "car",
+          "ca",
+          "rs"
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": 6,
+      "args": [
+        "ab",
+        [
+          "a",
+          "b"
+        ]
+      ],
+      "expected": true
+    }
+  ],
+  "partition-equal-subset-sum": [
+    {
+      "id": 5,
+      "args": [
+        [
+          3,
+          3,
+          3,
+          4,
+          5
+        ]
+      ],
+      "expected": true
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          1,
+          2,
+          5
+        ]
+      ],
+      "expected": false
+    }
+  ],
+  "decode-ways": [
+    {
+      "id": 5,
+      "args": [
+        "27"
+      ],
+      "expected": 1
+    },
+    {
+      "id": 6,
+      "args": [
+        "11106"
+      ],
+      "expected": 2
+    }
+  ],
+  "edit-distance": [
+    {
+      "id": 5,
+      "args": [
+        "a",
+        "b"
+      ],
+      "expected": 1
+    },
+    {
+      "id": 6,
+      "args": [
+        "kitten",
+        "sitting"
+      ],
+      "expected": 3
+    }
+  ],
+  "target-sum": [
+    {
+      "id": 5,
+      "args": [
+        [
+          1,
+          2,
+          1
+        ],
+        0
+      ],
+      "expected": 2
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          2,
+          1
+        ],
+        1
+      ],
+      "expected": 1
+    }
+  ],
+  "minimum-path-sum": [
+    {
+      "id": 5,
+      "args": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      ],
+      "expected": 0
+    },
+    {
+      "id": 6,
+      "args": [
+        [
+          [
+            1,
+            4,
+            2
+          ],
+          [
+            1,
+            1,
+            1
+          ]
+        ]
+      ],
+      "expected": 4
+    }
+  ]
+}

@@ -43,6 +43,7 @@ export interface CompactProblemSpec {
   starterCode: string;
   solutionCode: string;
   cases: CaseInput[];
+  hiddenCaseCount?: number;
   xpReward?: number;
   compareMode?: Problem['compareMode'];
 }
@@ -73,6 +74,7 @@ export function buildProblem(spec: CompactProblemSpec): Problem {
     starterCode: spec.starterCode,
     solutionCode: spec.solutionCode,
     testCases: makeCases(spec.cases),
+    hiddenCaseCount: spec.hiddenCaseCount ?? 2,
     xpReward: spec.xpReward ?? defaultXp,
     compareMode: spec.compareMode,
   };

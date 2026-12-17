@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import type { FailingCaseContext } from '../App';
 import type {
   CaseStatus,
@@ -32,13 +32,7 @@ interface ProblemEditorViewProps {
   onToggleExplanationLang: () => void;
   onLanguageChange: (language: SupportedLanguage) => void;
   onCodeChange: (problemId: string, language: SupportedLanguage, code: string) => void;
-  onRecordSubmission: (
-    verdict: 'accepted' | 'wrong_answer' | 'tle' | 'runtime_error',
-    passedCases: number,
-    totalCases: number,
-    runtimeMs: number,
-    language: SupportedLanguage,
-  ) => void;
+  getAuthToken?: () => Promise<string | null>;
   onStruggleDetected: (
     problemId: string,
     signal: 'failed_run' | 'used_solution',
@@ -54,7 +48,17 @@ interface ProblemEditorViewProps {
   ) => Promise<ChatMessage>;
   onBackToMap: () => void;
   onBackToPattern: (patternId: string) => void;
-  onProblemSolved: (problemId: string, xpReward: number) => void;
+  onProblemSolved: (
+    problemId: string,
+    xpReward: number,
+    serverSync?: {
+      synced?: boolean;
+      awarded_xp?: number;
+      xp?: number;
+      weekly_xp?: number;
+      solved_count?: number;
+    },
+  ) => void;
   onOpenNextProblem: () => void;
   onHintUsed: () => void;
   onFailedRunCountChange: (count: number) => void;
@@ -83,7 +87,7 @@ export function ProblemEditorView({
   onToggleExplanationLang,
   onLanguageChange,
   onCodeChange,
-  onRecordSubmission,
+  getAuthToken,
   onStruggleDetected,
   onScheduleReview,
   onAskTutor,
@@ -96,6 +100,12 @@ export function ProblemEditorView({
 }: ProblemEditorViewProps) {
   const uiCopy = getUiCopy(explanationLang);
   const [reviewRated, setReviewRated] = useState<ReviewQuality | null>(null);
+  const [hiddenOutcome, setHiddenOutcome] = useState<{
+    passed: number;
+    total: number;
+    allPassed: boolean;
+  } | null>(null);
+  const [submitBusy, setSubmitBusy] = useState(false);
   const initialCode =
     savedCodeByLang[language] ?? getStarterCodeForLanguage(problem, language);
   const [code, setCode] = useState(initialCode);
@@ -134,19 +144,14 @@ export function ProblemEditorView({
   const [isRunning, setIsRunning] = useState(false);
   const runEpochRef = useRef(0);
 
-  const visibleCases = useMemo(
-    () => problem.testCases.filter((tc) => !tc.hidden),
-    [problem.testCases],
-  );
-  const hiddenCases = useMemo(
-    () => problem.testCases.filter((tc) => tc.hidden),
-    [problem.testCases],
-  );
+  const visibleCases = problem.testCases;
+  const hiddenCount = problem.hiddenCaseCount ?? 2;
 
   useEffect(() => {
     setCode(savedCodeByLang[language] ?? getStarterCodeForLanguage(problem, language));
     setCompileError(null);
     setSubmitBanner(null);
+    setSubmitBusy(false);
   }, [language, problem, savedCodeByLang]);
 
   useEffect(() => {
@@ -173,16 +178,14 @@ export function ProblemEditorView({
     (pseudocodeRevealed ? 1 : 0) +
     (solutionLoaded ? 1 : 0);
 
-  const allCasesPassed =
+  const visibleAllPassed =
     caseResults.length > 0 && caseResults.every((c) => c.status === 'pass');
+  const allCasesPassed =
+    visibleAllPassed && (hiddenOutcome === null || hiddenOutcome.allPassed);
 
-  const hiddenResults = hiddenCases.map(
-    (hc) => caseResults.find((r) => r.id === hc.id) ?? { id: hc.id, status: 'idle' as const },
-  );
-  const hiddenPassedCount = hiddenResults.filter((r) => r.status === 'pass').length;
-  const hiddenAnyRun = hiddenResults.some((r) => r.status !== 'idle');
-  const hiddenAllPassed =
-    hiddenCases.length > 0 && hiddenResults.every((r) => r.status === 'pass');
+  const hiddenPassedCount = hiddenOutcome?.passed ?? 0;
+  const hiddenAnyRun = hiddenOutcome !== null;
+  const hiddenAllPassed = Boolean(hiddenOutcome?.allPassed);
 
   const lines = code.split('\n');
   const lineNumbers = lines.map((_, idx) => idx + 1).join('\n');
@@ -221,11 +224,32 @@ export function ProblemEditorView({
   };
 
   const executeRemoteSuite = useCallback(
-    async (includeHidden: boolean): Promise<SuiteEvaluationResult & { provider?: string }> => {
+    async (
+      includeHidden: boolean,
+    ): Promise<
+      SuiteEvaluationResult & {
+        provider?: string;
+        busy?: boolean;
+        cached?: boolean;
+        serverSync?: {
+          synced?: boolean;
+          awarded_xp?: number;
+          xp?: number;
+          weekly_xp?: number;
+          solved_count?: number;
+        };
+      }
+    > => {
       try {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (getAuthToken) {
+          const token = await getAuthToken();
+          if (token) headers.Authorization = `Bearer ${token}`;
+        }
+
         const res = await fetch('/api/execute', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({
             problemId: problem.id,
             language,
@@ -233,27 +257,70 @@ export function ProblemEditorView({
             includeHidden,
           }),
         });
-        if (!res.ok) {
-          throw new Error(`Judge HTTP ${res.status}`);
+
+        const contentType = res.headers.get('content-type') ?? '';
+        const isJson = contentType.includes('application/json');
+
+        // Plain Vite localhost dev has no /api/execute runtime (returns 404 HTML)
+        const isLocalhost =
+          typeof window !== 'undefined' &&
+          (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+        if (res.status === 404 && !isJson && isLocalhost && language === 'javascript') {
+          const localOutcome = await runSolutionCodeInSandbox(
+            code,
+            problem.fnName,
+            visibleCases,
+            problem.compareMode ?? 'exact',
+          );
+          return { ...localOutcome, provider: 'web-worker-local' };
         }
-        return (await res.json()) as SuiteEvaluationResult & { provider?: string };
-      } catch (err) {
-        const targetCases = includeHidden ? problem.testCases : visibleCases;
+
+        if (isJson) {
+          const payload = (await res.json()) as SuiteEvaluationResult & {
+            provider?: string;
+            busy?: boolean;
+            cached?: boolean;
+            error?: string;
+            serverSync?: {
+              synced?: boolean;
+              awarded_xp?: number;
+              xp?: number;
+              weekly_xp?: number;
+              solved_count?: number;
+            };
+          };
+          if (res.status === 503 || payload.busy) {
+            return {
+              allPassed: false,
+              busy: true,
+              provider: 'unavailable',
+              compileError: payload.compileError || payload.error || 'Runner busy, try again in a minute',
+              results: payload.results ?? [],
+            };
+          }
+          if (!res.ok) {
+            return {
+              allPassed: false,
+              busy: res.status === 429,
+              compileError: payload.error || `Judge HTTP ${res.status}`,
+              results: [],
+            };
+          }
+          return payload;
+        }
+
+        throw new Error(`Judge HTTP ${res.status}`);
+      } catch {
         return {
           allPassed: false,
-          compileError: `Could not reach /api/execute (${err instanceof Error ? err.message : 'network error'}). Deploy to Vercel or run JavaScript locally in Web Worker.`,
-          results: targetCases.map((tc) => ({
-            id: tc.id,
-            status: 'fail',
-            actualDisplay: 'Offline',
-            logs: [],
-            runtimeMs: 0,
-            error: 'Remote judge unreachable',
-          })),
+          busy: true,
+          provider: 'unavailable',
+          compileError: 'Runner busy, try again in a minute',
+          results: [],
         };
       }
     },
-    [code, language, problem.id, problem.testCases, visibleCases],
+    [code, getAuthToken, language, problem.compareMode, problem.fnName, problem.id, visibleCases],
   );
 
   const handleRun = useCallback(async () => {
@@ -261,6 +328,7 @@ export function ProblemEditorView({
     const epoch = ++runEpochRef.current;
     setIsRunning(true);
     setSubmitBanner(null);
+    setSubmitBusy(false);
 
     try {
       if (customMode) {
@@ -279,18 +347,30 @@ export function ProblemEditorView({
               customRawArgs: customArgsRaw,
             }),
           }).catch(() => null);
-          if (!res || !res.ok) {
+          if (!res) {
             out = {
               ok: false,
               outputDisplay: '—',
               logs: [],
               runtimeMs: 0,
-              error: `Remote ${language.toUpperCase()} judge is offline in local dev without Vercel API server.`,
+              error: 'Runner busy, try again in a minute',
             };
           } else {
-            const payload = (await res.json()) as CustomEvaluationResult & { provider?: string };
-            setJudgeProvider(payload.provider ?? 'judge0');
-            out = payload;
+            const payload = (await res.json().catch(() => null)) as
+              | (CustomEvaluationResult & { provider?: string; busy?: boolean })
+              | null;
+            if (!payload || res.status === 503 || payload.busy) {
+              out = {
+                ok: false,
+                outputDisplay: '—',
+                logs: [],
+                runtimeMs: 0,
+                error: payload?.error || 'Runner busy, try again in a minute',
+              };
+            } else {
+              setJudgeProvider(payload.provider ?? 'judge0');
+              out = payload;
+            }
           }
         }
         if (runEpochRef.current !== epoch) return false;
@@ -298,55 +378,64 @@ export function ProblemEditorView({
         return out.ok;
       }
 
-      let outcome: SuiteEvaluationResult;
       if (language === 'javascript') {
         setJudgeProvider('web-worker');
-        outcome = await runSolutionCodeInSandbox(
+        const outcome = await runSolutionCodeInSandbox(
           code,
           problem.fnName,
           visibleCases,
           problem.compareMode ?? 'exact',
         );
-      } else {
-        const remote = await executeRemoteSuite(false);
-        setJudgeProvider(remote.provider ?? 'judge0');
-        outcome = remote;
+        if (runEpochRef.current !== epoch) return false;
+        setCaseResults(outcome.results);
+        setCompileError(outcome.compileError ?? null);
+        trackEvent('code_run', {
+          problemId: problem.id,
+          language,
+          allPassed: outcome.allPassed,
+          timedOut: Boolean(outcome.timedOut),
+        });
+
+        if (!outcome.allPassed) {
+          setFailedRuns((prev) => prev + 1);
+          const firstFail = outcome.results.find((r) => r.status === 'fail');
+          if (firstFail) setSelectedCaseId(firstFail.id);
+        } else {
+          setSelectedCaseId(outcome.results[0]?.id ?? null);
+        }
+        return outcome.allPassed;
       }
 
+      const remote = await executeRemoteSuite(false);
       if (runEpochRef.current !== epoch) return false;
 
-      // Merge visible results while keeping hidden cases idle until Submit
-      setCaseResults((prev) =>
-        problem.testCases.map((tc) => {
-          const found = outcome.results.find((r) => r.id === tc.id);
-          if (found) return found;
-          return (
-            prev.find((r) => r.id === tc.id) ?? {
-              id: tc.id,
-              status: 'idle',
-              actualDisplay: '—',
-              logs: [],
-              runtimeMs: 0,
-            }
-          );
-        }),
-      );
-      setCompileError(outcome.compileError ?? null);
+      if (remote.busy) {
+        setSubmitBusy(true);
+        setSubmitBanner('Runner busy, try again in a minute');
+        setCompileError(null);
+        return false;
+      }
+
+      setJudgeProvider(remote.cached ? `${remote.provider ?? 'judge0'} (cached)` : remote.provider ?? 'judge0');
+      if (remote.results.length > 0) {
+        setCaseResults(remote.results);
+      }
+      setCompileError(remote.compileError ?? null);
       trackEvent('code_run', {
         problemId: problem.id,
         language,
-        allPassed: outcome.allPassed,
-        timedOut: Boolean(outcome.timedOut),
+        allPassed: remote.allPassed,
+        timedOut: Boolean(remote.timedOut),
       });
 
-      if (!outcome.allPassed) {
+      if (!remote.allPassed) {
         setFailedRuns((prev) => prev + 1);
-        const firstFail = outcome.results.find((r) => r.status === 'fail');
+        const firstFail = remote.results.find((r) => r.status === 'fail');
         if (firstFail) setSelectedCaseId(firstFail.id);
       } else {
-        setSelectedCaseId(outcome.results[0]?.id ?? null);
+        setSelectedCaseId(remote.results[0]?.id ?? null);
       }
-      return outcome.allPassed;
+      return remote.allPassed;
     } finally {
       if (runEpochRef.current === epoch) {
         setIsRunning(false);
@@ -362,7 +451,6 @@ export function ProblemEditorView({
     problem.compareMode,
     problem.fnName,
     problem.id,
-    problem.testCases,
     visibleCases,
   ]);
 
@@ -371,77 +459,87 @@ export function ProblemEditorView({
     const epoch = ++runEpochRef.current;
     setIsRunning(true);
     setCustomMode(false);
+    setSubmitBusy(false);
 
     try {
-      let outcome: SuiteEvaluationResult;
-      if (language === 'javascript') {
-        setJudgeProvider('web-worker');
-        outcome = await runSolutionCodeInSandbox(
-          code,
-          problem.fnName,
-          problem.testCases,
-          problem.compareMode ?? 'exact',
-        );
-      } else {
-        const remote = await executeRemoteSuite(true);
-        setJudgeProvider(remote.provider ?? 'judge0');
-        outcome = remote;
-      }
-
+      const outcome = await executeRemoteSuite(true);
       if (runEpochRef.current !== epoch) return;
 
-      setCaseResults(outcome.results);
+      if (outcome.busy) {
+        setSubmitBusy(true);
+        setCompileError(null);
+        setSubmitBanner('Runner busy, try again in a minute');
+        return;
+      }
+
+      const providerLabel = outcome.provider ?? 'judge0';
+      setJudgeProvider(outcome.cached ? `${providerLabel} (cached)` : providerLabel);
+
+      const visibleIdSet = new Set(visibleCases.map((tc) => tc.id));
+      const nextVisibleResults = visibleCases.map(
+        (tc) =>
+          outcome.results.find((r) => r.id === tc.id) ?? {
+            id: tc.id,
+            status: 'idle' as const,
+            actualDisplay: '—',
+            logs: [],
+            runtimeMs: 0,
+          },
+      );
+      const hiddenResList = outcome.results.filter((r) => !visibleIdSet.has(r.id));
+
+      if (hiddenResList.length > 0) {
+        const hPassed = hiddenResList.filter((r) => r.status === 'pass').length;
+        setHiddenOutcome({
+          passed: hPassed,
+          total: hiddenResList.length,
+          allPassed: hPassed === hiddenResList.length,
+        });
+      }
+
+      setCaseResults(nextVisibleResults);
       setCompileError(outcome.compileError ?? null);
-      trackEvent('code_run', {
-        problemId: problem.id,
-        language,
-        allPassed: outcome.allPassed,
-        timedOut: Boolean(outcome.timedOut),
-      });
 
+      const totalCases = outcome.results.length || visibleCases.length;
       const passedCount = outcome.results.filter((r) => r.status === 'pass').length;
-      const totalRuntime = outcome.results.reduce((acc, r) => acc + r.runtimeMs, 0);
-      const verdict = outcome.allPassed
-        ? 'accepted'
-        : outcome.timedOut
-          ? 'tle'
-          : outcome.compileError
-            ? 'runtime_error'
-            : 'wrong_answer';
 
-      onRecordSubmission(verdict, passedCount, problem.testCases.length, totalRuntime, language);
       trackEvent('code_submit', {
         problemId: problem.id,
         language,
         allPassed: outcome.allPassed,
         passedCount,
-        totalCount: problem.testCases.length,
+        totalCount: totalCases,
         timedOut: Boolean(outcome.timedOut),
       });
 
       if (outcome.allPassed) {
-        setSelectedCaseId(outcome.results[0]?.id ?? null);
+        setSelectedCaseId(nextVisibleResults[0]?.id ?? null);
         const alreadySolved = problem.status === 'solved';
-        onProblemSolved(problem.id, alreadySolved ? 0 : problem.xpReward);
+        const awarded =
+          typeof outcome.serverSync?.awarded_xp === 'number'
+            ? outcome.serverSync.awarded_xp
+            : alreadySolved
+              ? 0
+              : problem.xpReward;
+        onProblemSolved(problem.id, awarded, outcome.serverSync);
         setReviewRated('good');
         onScheduleReview(problem.id, 'good');
         setSubmitBanner(
-          alreadySolved
-            ? `All ${problem.testCases.length} test cases (including ${hiddenCases.length} hidden) passed!`
-            : `Accepted across all ${problem.testCases.length} cases (+${hiddenCases.length} hidden)! +${problem.xpReward} XP earned.`,
+          hiddenResList.length > 0
+            ? awarded > 0
+              ? `Accepted across all ${totalCases} cases (+${hiddenResList.length} hidden)! +${awarded} XP earned.`
+              : `All ${totalCases} test cases (including ${hiddenResList.length} hidden) passed!`
+            : `Verified visible test cases! +${awarded} XP.`,
         );
       } else {
         setFailedRuns((prev) => prev + 1);
-        const firstVisibleFail = outcome.results.find((r) => {
-          const tc = problem.testCases.find((c) => c.id === r.id);
-          return r.status === 'fail' && !tc?.hidden;
-        });
+        const firstVisibleFail = nextVisibleResults.find((r) => r.status === 'fail');
         if (firstVisibleFail) {
           setSelectedCaseId(firstVisibleFail.id);
         }
         setSubmitBanner(
-          hiddenCases.length > 0
-            ? `Passed ${passedCount}/${problem.testCases.length} cases (including hidden suite). Inspect failing logic below.`
+          hiddenResList.length > 0
+            ? `Passed ${passedCount}/${totalCases} cases (including hidden suite). Inspect failing logic below.`
             : 'Some test cases failed. Check the failing case below.',
         );
       }
@@ -451,20 +549,15 @@ export function ProblemEditorView({
       }
     }
   }, [
-    code,
     executeRemoteSuite,
-    hiddenCases.length,
     isRunning,
     language,
     onProblemSolved,
-    onRecordSubmission,
     onScheduleReview,
-    problem.compareMode,
-    problem.fnName,
     problem.id,
     problem.status,
-    problem.testCases,
     problem.xpReward,
+    visibleCases,
   ]);
 
   const handleSendTutorNudge = async (questionText: string) => {
@@ -928,7 +1021,11 @@ export function ProblemEditorView({
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <span
                       className={
-                        allCasesPassed && !compileError ? 'text-[#3DDC97]' : 'text-[#FF6B7A]'
+                        submitBusy
+                          ? 'text-[#FFB020]'
+                          : allCasesPassed && !compileError
+                            ? 'text-[#3DDC97]'
+                            : 'text-[#FF6B7A]'
                       }
                     >
                       {submitBanner}
@@ -1055,9 +1152,9 @@ export function ProblemEditorView({
                 );
               })}
 
-              {hiddenCases.length > 0 && (
+              {hiddenCount > 0 && (
                 <span
-                  title="Evaluated on Submit — inputs & outputs stay private"
+                  title="Evaluated on Submit — hidden inputs & outputs never ship to the browser"
                   className={`rounded-full border px-3 py-1.5 font-mono text-[12px] leading-4 ${
                     !hiddenAnyRun
                       ? 'border-[#FFFFFF17] text-[#9A9AB5]'
@@ -1066,9 +1163,9 @@ export function ProblemEditorView({
                         : 'border-[#FF6B7A66] bg-[#FF6B7A14] text-[#FF6B7A]'
                   }`}
                 >
-                  {hiddenAnyRun
-                    ? `Hidden ${hiddenPassedCount}/${hiddenCases.length} ${hiddenAllPassed ? '✓' : '✗'}`
-                    : `${hiddenCases.length} Hidden`}
+                  {hiddenOutcome
+                    ? `Hidden ${hiddenPassedCount}/${hiddenOutcome.total} ${hiddenAllPassed ? '✓' : '✗'}`
+                    : `${hiddenCount} Hidden`}
                 </span>
               )}
             </div>
