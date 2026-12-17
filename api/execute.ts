@@ -1,26 +1,46 @@
+import { readFileSync } from 'node:fs';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { PROBLEMS } from '../src/data/patternForgeData.ts';
-import type { SupportedLanguage } from '../src/types.ts';
-import { parseArgsArray, type CaseResult } from '../src/utils/codeEvaluator.ts';
-import { buildJudgeProgram, parseJudgeStdout } from '../src/utils/judgeHarness.ts';
-import { resolveSignature } from '../src/utils/languageTemplates.ts';
+import { buildJudgeProgram, parseArgsArray, parseJudgeStdout } from './_judge.mjs';
+
+type JudgeLanguage = 'javascript' | 'python' | 'cpp' | 'java';
+
+interface CatalogProblem {
+  fnName: string;
+  paramTypes: string[];
+  returnType: string;
+  compareMode: 'exact' | 'unordered-nested' | 'unordered-groups';
+  testCases: Array<{ id: number; args: unknown[]; expected: unknown; hidden: boolean }>;
+}
+
+interface CaseResult {
+  id: number;
+  status: 'idle' | 'pass' | 'fail';
+  actualDisplay: string;
+  logs: string[];
+  runtimeMs: number;
+  error?: string;
+}
+
+const CATALOG = JSON.parse(
+  readFileSync(new URL('./judge-catalog.json', import.meta.url), 'utf8'),
+) as Record<string, CatalogProblem>;
 
 interface ExecuteRequestBody {
   problemId?: string;
-  language?: SupportedLanguage;
+  language?: JudgeLanguage;
   code?: string;
   includeHidden?: boolean;
   customRawArgs?: string;
 }
 
-const JUDGE0_LANG_IDS: Record<Exclude<SupportedLanguage, 'javascript'>, number> = {
+const JUDGE0_LANG_IDS: Record<Exclude<JudgeLanguage, 'javascript'>, number> = {
   python: 71, // Python 3.8+
   cpp: 54,    // C++ (GCC 9.2.0)
   java: 62,   // Java (OpenJDK 13.0.1)
 };
 
 const PISTON_RUNTIMES: Record<
-  Exclude<SupportedLanguage, 'javascript'>,
+  Exclude<JudgeLanguage, 'javascript'>,
   { language: string; version: string; fileName: string }
 > = {
   python: { language: 'python', version: '3.10.0', fileName: 'main.py' },
@@ -41,7 +61,7 @@ interface RawExecOutcome {
 
 async function runViaJudge0(
   sourceCode: string,
-  language: Exclude<SupportedLanguage, 'javascript'>,
+  language: Exclude<JudgeLanguage, 'javascript'>,
 ): Promise<RawExecOutcome> {
   const rapidKey = process.env.JUDGE0_API_KEY?.trim();
   const baseUrl =
@@ -101,7 +121,7 @@ async function runViaJudge0(
 
 async function runViaPiston(
   sourceCode: string,
-  language: Exclude<SupportedLanguage, 'javascript'>,
+  language: Exclude<JudgeLanguage, 'javascript'>,
 ): Promise<RawExecOutcome> {
   const rt = PISTON_RUNTIMES[language];
   const controller = new AbortController();
@@ -146,7 +166,7 @@ async function runViaPiston(
 
 async function executeSource(
   sourceCode: string,
-  language: Exclude<SupportedLanguage, 'javascript'>,
+  language: Exclude<JudgeLanguage, 'javascript'>,
 ): Promise<RawExecOutcome> {
   const errors: string[] = [];
   try {
@@ -187,12 +207,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(400).json({ error: 'JavaScript executes locally in the Web Worker sandbox.' });
   }
 
-  const problem = PROBLEMS.find((p) => p.id === problemId);
+  const problem = CATALOG[problemId];
   if (!problem) {
     return res.status(404).json({ error: `Unknown problemId: ${problemId}` });
   }
-
-  const sig = resolveSignature(problem);
 
   // Custom input run
   if (typeof customRawArgs === 'string') {
@@ -209,7 +227,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const source = buildJudgeProgram(
-      { fnName: problem.fnName, paramTypes: sig.paramTypes, returnType: sig.returnType },
+      { fnName: problem.fnName, paramTypes: problem.paramTypes, returnType: problem.returnType },
       language,
       code,
       [{ id: 999, args: parsedArgs.args }],
@@ -257,7 +275,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     : problem.testCases.filter((tc) => !tc.hidden);
 
   const source = buildJudgeProgram(
-    { fnName: problem.fnName, paramTypes: sig.paramTypes, returnType: sig.returnType },
+    { fnName: problem.fnName, paramTypes: problem.paramTypes, returnType: problem.returnType },
     language,
     code,
     targetCases.map((tc) => ({ id: tc.id, args: tc.args })),
@@ -311,7 +329,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   );
 
   // Redact hidden case details before sending to browser
-  const sanitizedResults = evaluated.results.map((r) => {
+  const sanitizedResults = (evaluated.results as CaseResult[]).map((r: CaseResult) => {
     const tc = targetCases.find((c) => c.id === r.id);
     if (tc?.hidden) {
       return {

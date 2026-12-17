@@ -11,7 +11,7 @@ import {
 import {
   buildJudgeProgram,
   parseJudgeStdout,
-} from '../src/utils/judgeHarness.ts';
+} from '../api/_judge.mjs';
 import { getStarterCodeForLanguage, resolveSignature } from '../src/utils/languageTemplates.ts';
 
 test('dataset has 10 patterns and 150+ problems with hidden cases and whyPattern', () => {

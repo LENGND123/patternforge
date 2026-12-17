@@ -1,15 +1,77 @@
-import type { ParamType, Problem, ReturnType, SupportedLanguage, TestCase } from '../types.ts';
-import { deepEqual, formatOutput, type CaseResult } from './codeEvaluator.ts';
-
-export interface JudgeSpec {
-  fnName: string;
-  paramTypes: ParamType[];
-  returnType: ReturnType;
-}
-
 export const CASE_MARKER_PREFIX = '__PF_CASE__';
 
-function escapeCppString(s: string): string {
+export function formatOutput(val) {
+  if (val === undefined) return 'undefined';
+  if (typeof val === 'string') return JSON.stringify(val);
+  try {
+    return JSON.stringify(val);
+  } catch {
+    return String(val);
+  }
+}
+
+function normalizeTriplets(val) {
+  if (!Array.isArray(val)) return val;
+  if (val.every((item) => Array.isArray(item))) {
+    return val
+      .map((arr) => [...arr].sort((a, b) => a - b))
+      .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  }
+  return val;
+}
+
+function normalizeStringGroups(val) {
+  if (!Array.isArray(val)) return val;
+  if (val.every((item) => Array.isArray(item))) {
+    return val
+      .map((arr) => [...arr].sort())
+      .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  }
+  return val;
+}
+
+export function deepEqual(a, b, compareMode = 'exact') {
+  if (compareMode === 'unordered-nested') {
+    return JSON.stringify(normalizeTriplets(a)) === JSON.stringify(normalizeTriplets(b));
+  }
+  if (compareMode === 'unordered-groups') {
+    return (
+      JSON.stringify(normalizeStringGroups(a)) ===
+      JSON.stringify(normalizeStringGroups(b))
+    );
+  }
+  if (typeof a === 'number' && typeof b === 'number') {
+    return Math.abs(a - b) < 1e-5;
+  }
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i += 1) {
+      if (!deepEqual(a[i], b[i], compareMode)) return false;
+    }
+    return true;
+  }
+  if (a && b && typeof a === 'object' && typeof b === 'object') {
+    const keysA = Object.keys(a);
+    const keysB = Object.keys(b);
+    if (keysA.length !== keysB.length) return false;
+    return keysA.every((k) => deepEqual(a[k], b[k], compareMode));
+  }
+  return false;
+}
+
+export function parseArgsArray(rawArgsJson) {
+  try {
+    return { ok: true, args: JSON.parse(`[${rawArgsJson}]`) };
+  } catch (err) {
+    return {
+      ok: false,
+      error: `Invalid input JSON: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+}
+
+function escapeCppString(s) {
   return s
     .replace(/\\/g, '\\\\')
     .replace(/"/g, '\\"')
@@ -18,7 +80,7 @@ function escapeCppString(s: string): string {
     .replace(/\t/g, '\\t');
 }
 
-function toCppLiteral(value: unknown, type: ParamType): string {
+function toCppLiteral(value, type) {
   switch (type) {
     case 'int':
       return String(Math.trunc(Number(value) || 0));
@@ -50,10 +112,12 @@ function toCppLiteral(value: unknown, type: ParamType): string {
         .join(', ');
       return `vector<vector<string>>{${body}}`;
     }
+    default:
+      return '0';
   }
 }
 
-function toCppVarType(type: ParamType): string {
+function toCppVarType(type) {
   switch (type) {
     case 'int':
       return 'int';
@@ -71,10 +135,12 @@ function toCppVarType(type: ParamType): string {
       return 'vector<vector<int>>';
     case 'string[][]':
       return 'vector<vector<string>>';
+    default:
+      return 'int';
   }
 }
 
-function toJavaLiteral(value: unknown, type: ParamType): string {
+function toJavaLiteral(value, type) {
   switch (type) {
     case 'int':
       return String(Math.trunc(Number(value) || 0));
@@ -106,15 +172,12 @@ function toJavaLiteral(value: unknown, type: ParamType): string {
         .join(', ');
       return `new ArrayList<>(Arrays.asList(${inner}))`;
     }
+    default:
+      return '0';
   }
 }
 
-export function buildJudgeProgram(
-  spec: JudgeSpec,
-  language: Exclude<SupportedLanguage, 'javascript'>,
-  userCode: string,
-  cases: Pick<TestCase, 'id' | 'args'>[],
-): string {
+export function buildJudgeProgram(spec, language, userCode, cases) {
   if (language === 'python') {
     const serializedCases = JSON.stringify(cases.map((c) => ({ id: c.id, args: c.args })));
     const safeJsonLiteral = JSON.stringify(serializedCases);
@@ -207,7 +270,6 @@ ${caseBlocks}
 `;
   }
 
-  // java
   const sanitizedJava = userCode
     .replace(/^\s*import\s+[^;]+;\s*$/gm, '')
     .replace(/\bpublic\s+class\s+Solution\b/g, 'class Solution');
@@ -299,16 +361,11 @@ ${javaCaseBlocks}
 `;
 }
 
-export function parseJudgeStdout(
-  stdout: string,
-  cases: Pick<TestCase, 'id' | 'expected'>[],
-  compareMode: Problem['compareMode'] = 'exact',
-  runtimeMsTotal = 0,
-): { results: CaseResult[]; allPassed: boolean } {
+export function parseJudgeStdout(stdout, cases, compareMode = 'exact', runtimeMsTotal = 0) {
   const lines = stdout.replace(/\r\n/g, '\n').split('\n');
-  const perCaseLogs = new Map<number, string[]>();
-  const perCaseValue = new Map<number, { ok: boolean; value?: unknown; raw?: string }>();
-  let bufferedLogs: string[] = [];
+  const perCaseLogs = new Map();
+  const perCaseValue = new Map();
+  let bufferedLogs = [];
 
   for (const line of lines) {
     if (line.startsWith(CASE_MARKER_PREFIX)) {
@@ -335,7 +392,7 @@ export function parseJudgeStdout(
   const perCaseMs = cases.length > 0 ? Math.max(1, Math.round(runtimeMsTotal / cases.length)) : 0;
   let allPassed = true;
 
-  const results: CaseResult[] = cases.map((tc) => {
+  const results = cases.map((tc) => {
     const parsed = perCaseValue.get(tc.id);
     const logs = perCaseLogs.get(tc.id) ?? [];
     if (!parsed) {
