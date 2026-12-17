@@ -548,9 +548,16 @@ export function App() {
         getStarterCodeForLanguage(activeProblem, options?.language ?? language);
 
       try {
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (supabase) {
+          const { data: sessionData } = await supabase.auth.getSession();
+          if (sessionData.session?.access_token) {
+            headers.Authorization = `Bearer ${sessionData.session.access_token}`;
+          }
+        }
         const res = await fetch('/api/tutor', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers,
           body: JSON.stringify({
             question: text,
             history: chatMessages.slice(-6).map((m) => ({ sender: m.sender, text: m.text })),

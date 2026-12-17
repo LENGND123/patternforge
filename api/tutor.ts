@@ -1,5 +1,9 @@
 import { GoogleGenAI } from '@google/genai';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import {
+  enforcePostOriginAndRateLimit,
+  verifyOptionalSupabaseBearer,
+} from './_guard.mjs';
 
 interface TutorRequestBody {
   question?: string;
@@ -24,6 +28,10 @@ interface TutorRequestBody {
   };
 }
 
+const DEFAULT_MODEL = 'gemini-4-hydrogen';
+const MAX_OUTPUT_TOKENS = 400;
+const TUTOR_TIMEOUT_MS = 10_000;
+
 const SYSTEM_INSTRUCTION = `You are PatternForge AI Tutor, a concise coding-interview mentor specializing in algorithmic patterns.
 Rules:
 1. Never give away the complete working solution unless the user explicitly says "show full code".
@@ -33,17 +41,32 @@ Rules:
 5. Keep responses concise (under 140 words) and practical.`;
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
-  }
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
+  const allowed = await enforcePostOriginAndRateLimit(req, res, {
+    prefix: 'tutor',
+    maxPerMin: 20,
+  });
+  if (!allowed) return;
 
   const body = (req.body ?? {}) as TutorRequestBody;
   const question = typeof body.question === 'string' ? body.question.trim() : '';
-  if (!question) {
-    return res.status(400).json({ error: 'Missing question' });
+  if (!question || question.length > 1_500) {
+    return res.status(400).json({ error: 'Invalid or missing question' });
+  }
+  if (body.code !== undefined && (typeof body.code !== 'string' || body.code.length > 20_000)) {
+    return res.status(400).json({ error: 'Invalid code' });
+  }
+
+  // Optional auth gate: when TUTOR_REQUIRE_AUTH=true, require verified Supabase bearer user
+  if (process.env.TUTOR_REQUIRE_AUTH === 'true') {
+    const auth = await verifyOptionalSupabaseBearer(req);
+    if (!auth.userId) {
+      return res.status(401).json({
+        reply: null,
+        source: 'rule-based',
+        authRequired: true,
+        error: 'Sign in required for AI tutor.',
+      });
+    }
   }
 
   const apiKey = process.env.GEMINI_API_KEY?.trim();
@@ -54,6 +77,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       missingKey: true,
     });
   }
+
+  const modelId = process.env.GEMINI_MODEL?.trim() || DEFAULT_MODEL;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), TUTOR_TIMEOUT_MS);
 
   try {
     const ai = new GoogleGenAI({ apiKey });
@@ -85,12 +112,19 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ? 'Language style: Reply in natural Indian-developer Hinglish (mix conversational Hindi + English DSA terms naturally, like "Bhai, yahan single if ki jagah while loop lagega").'
         : 'Language style: Reply in crisp, direct English.';
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-4-hydrogen',
-      system_instruction: `${SYSTEM_INSTRUCTION}\n${langStyle}`,
-      input: promptInput,
-      store: false,
-    });
+    const interaction = await ai.interactions.create(
+      {
+        model: modelId,
+        system_instruction: `${SYSTEM_INSTRUCTION}\n${langStyle}`,
+        input: promptInput,
+        store: false,
+        generation_config: {
+          thinking_level: 'low',
+          max_output_tokens: MAX_OUTPUT_TOKENS,
+        },
+      },
+      { signal: controller.signal },
+    );
 
     const replyText = interaction.output_text?.trim();
     if (!replyText) {
@@ -104,7 +138,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({
       reply: replyText,
       source: 'gemini',
-      model: 'gemini-4-hydrogen',
+      model: modelId,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Gemini request failed';
@@ -113,5 +147,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       source: 'rule-based',
       error: message,
     });
+  } finally {
+    clearTimeout(timeoutId);
   }
 }

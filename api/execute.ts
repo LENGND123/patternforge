@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { enforcePostOriginAndRateLimit } from './_guard.mjs';
 import { buildJudgeProgram, parseArgsArray, parseJudgeStdout } from './_judge.mjs';
 
-type JudgeLanguage = 'javascript' | 'python' | 'cpp' | 'java';
+type JudgeLanguage = 'python' | 'cpp' | 'java';
 
 interface CatalogProblem {
   fnName: string;
@@ -33,14 +34,14 @@ interface ExecuteRequestBody {
   customRawArgs?: string;
 }
 
-const JUDGE0_LANG_IDS: Record<Exclude<JudgeLanguage, 'javascript'>, number> = {
+const JUDGE0_LANG_IDS: Record<JudgeLanguage, number> = {
   python: 71, // Python 3.8+
   cpp: 54,    // C++ (GCC 9.2.0)
   java: 62,   // Java (OpenJDK 13.0.1)
 };
 
 const PISTON_RUNTIMES: Record<
-  Exclude<JudgeLanguage, 'javascript'>,
+  JudgeLanguage,
   { language: string; version: string; fileName: string }
 > = {
   python: { language: 'python', version: '3.10.0', fileName: 'main.py' },
@@ -61,7 +62,7 @@ interface RawExecOutcome {
 
 async function runViaJudge0(
   sourceCode: string,
-  language: Exclude<JudgeLanguage, 'javascript'>,
+  language: JudgeLanguage,
 ): Promise<RawExecOutcome> {
   const rapidKey = process.env.JUDGE0_API_KEY?.trim();
   const baseUrl =
@@ -121,7 +122,7 @@ async function runViaJudge0(
 
 async function runViaPiston(
   sourceCode: string,
-  language: Exclude<JudgeLanguage, 'javascript'>,
+  language: JudgeLanguage,
 ): Promise<RawExecOutcome> {
   const rt = PISTON_RUNTIMES[language];
   const controller = new AbortController();
@@ -166,7 +167,7 @@ async function runViaPiston(
 
 async function executeSource(
   sourceCode: string,
-  language: Exclude<JudgeLanguage, 'javascript'>,
+  language: JudgeLanguage,
 ): Promise<RawExecOutcome> {
   const errors: string[] = [];
   try {
@@ -190,27 +191,30 @@ async function executeSource(
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse) {
-  if (req.method === 'OPTIONS') {
-    return res.status(200).end();
-  }
-  if (req.method !== 'POST') {
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
+  const allowed = await enforcePostOriginAndRateLimit(req, res, {
+    prefix: 'execute',
+    maxPerMin: 20,
+  });
+  if (!allowed) return;
 
-  const body = (req.body ?? {}) as ExecuteRequestBody;
-  const { problemId, language, code, includeHidden = false, customRawArgs } = body;
+  const { code, language, problemId, includeHidden = false, customRawArgs } =
+    (req.body ?? {}) as ExecuteRequestBody;
 
-  if (!problemId || !language || typeof code !== 'string') {
-    return res.status(400).json({ error: 'Missing problemId, language, or code' });
+  if (typeof code !== 'string' || code.length === 0 || code.length > 20_000) {
+    return res.status(400).json({ error: 'Invalid code' });
   }
-  if (language === 'javascript') {
-    return res.status(400).json({ error: 'JavaScript executes locally in the Web Worker sandbox.' });
+  if (typeof language !== 'string' || !['python', 'cpp', 'java'].includes(language)) {
+    return res.status(400).json({ error: 'Unsupported language' });
+  }
+  if (typeof problemId !== 'string' || !Object.prototype.hasOwnProperty.call(CATALOG, problemId)) {
+    return res.status(400).json({ error: 'Unknown problemId' });
+  }
+  if (customRawArgs !== undefined && (typeof customRawArgs !== 'string' || customRawArgs.length > 2_000)) {
+    return res.status(400).json({ error: 'Invalid custom input' });
   }
 
   const problem = CATALOG[problemId];
-  if (!problem) {
-    return res.status(404).json({ error: `Unknown problemId: ${problemId}` });
-  }
+  const validLang = language as JudgeLanguage;
 
   // Custom input run
   if (typeof customRawArgs === 'string') {
@@ -228,18 +232,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     const source = buildJudgeProgram(
       { fnName: problem.fnName, paramTypes: problem.paramTypes, returnType: problem.returnType },
-      language,
+      validLang,
       code,
       [{ id: 999, args: parsedArgs.args }],
     );
-    const raw = await executeSource(source, language);
+    const raw = await executeSource(source, validLang);
     if (raw.provider === 'unavailable') {
       return res.status(200).json({
         ok: false,
         outputDisplay: '',
         logs: [],
         runtimeMs: 0,
-        error: `Remote ${language.toUpperCase()} judge is temporarily unavailable (${raw.stderr}). JavaScript still runs locally in the Web Worker sandbox.`,
+        error: `Remote ${validLang.toUpperCase()} judge is temporarily unavailable (${raw.stderr}). JavaScript still runs locally in the Web Worker sandbox.`,
         provider: 'unavailable',
       });
     }
@@ -276,12 +280,12 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   const source = buildJudgeProgram(
     { fnName: problem.fnName, paramTypes: problem.paramTypes, returnType: problem.returnType },
-    language,
+    validLang,
     code,
     targetCases.map((tc) => ({ id: tc.id, args: tc.args })),
   );
 
-  const raw = await executeSource(source, language);
+  const raw = await executeSource(source, validLang);
 
   if (raw.provider === 'unavailable') {
     const emptyResults: CaseResult[] = targetCases.map((tc) => ({
@@ -296,7 +300,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       results: emptyResults,
       allPassed: false,
       provider: 'unavailable',
-      compileError: `Remote ${language.toUpperCase()} judge is temporarily unavailable (${raw.stderr}).`,
+      compileError: `Remote ${validLang.toUpperCase()} judge is temporarily unavailable (${raw.stderr}).`,
     });
   }
 

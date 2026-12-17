@@ -91,6 +91,7 @@ patternforge/
 │   └── workers/
 │       └── codeSandbox.worker.ts     # Isolated Worker thread running codeEvaluator
 ├── api/
+│   ├── _guard.mjs                    # POST-only, Origin allowlist, Upstash Redis rate limit, Supabase JWT check
 │   ├── _judge.mjs                    # Python/C++/Java single-shot test driver generator & stdout parser
 │   └── judge-catalog.json            # Generated problem/hidden-case catalog loaded at runtime
 └── tests/
@@ -108,7 +109,11 @@ patternforge/
 | `VITE_POSTHOG_KEY` *(optional)* | Frontend | PostHog project API key for funnel & drop-off analytics |
 | `VITE_POSTHOG_HOST` *(optional)* | Frontend | PostHog ingest host (defaults to `https://us.i.posthog.com`) |
 | `VITE_PLAUSIBLE_DOMAIN` *(optional)* | Frontend | Plausible site domain for privacy-first custom events |
-| `GEMINI_API_KEY` | Serverless (`api/tutor.ts`) | Google Gemini API key for `gemini-4-hydrogen` tutor hints |
+| `GEMINI_API_KEY` | Serverless (`api/tutor.ts`) | Google Gemini API key for tutor hints (`thinking_level: low`, 400 max tokens) |
+| `GEMINI_MODEL` *(optional)* | Serverless (`api/tutor.ts`) | Override Gemini model ID without redeploying (defaults to `gemini-4-hydrogen`) |
+| `TUTOR_REQUIRE_AUTH` *(optional)* | Serverless (`api/tutor.ts`) | Set `true` to require verified Supabase login (`Authorization: Bearer`) for AI tutor |
+| `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` | Serverless (`api/*.ts`) | Upstash Redis credentials for distributed `20 req/min` sliding-window rate limiting |
+| `ALLOWED_ORIGINS` *(optional)* | Serverless (`api/*.ts`) | Comma-separated extra allowed origins (auto-allows `https://patternforge-gilt.vercel.app` & Vercel host) |
 | `JUDGE0_API_KEY` *(optional)* | Serverless (`api/execute.ts`) | RapidAPI Judge0 key (falls back to Judge0 CE / Piston if unset) |
 
 See [`.env.example`](.env.example).

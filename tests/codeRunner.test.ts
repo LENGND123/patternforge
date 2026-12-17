@@ -14,6 +14,7 @@ import {
   buildJudgeProgram,
   parseJudgeStdout,
 } from '../api/_judge.mjs';
+import { enforcePostOriginAndRateLimit } from '../api/_guard.mjs';
 import { getPatternLocalization, getWhyPatternText } from '../src/utils/hinglish.ts';
 import { getStarterCodeForLanguage, resolveSignature } from '../src/utils/languageTemplates.ts';
 import {
@@ -294,4 +295,86 @@ test('Phase 4: analytics helper tracks funnel counters and custom Plausible even
       value: prevWindow,
     });
   }
+});
+
+test('API security guard enforces POST, allowed Origin, and sliding-window 429 limit', async () => {
+  const createRes = () => {
+    const headers: Record<string, string> = {};
+    let statusCode = 200;
+    let body: unknown = null;
+    return {
+      headers,
+      get statusCode() {
+        return statusCode;
+      },
+      get body() {
+        return body;
+      },
+      setHeader(k: string, v: string) {
+        headers[k] = v;
+      },
+      status(code: number) {
+        statusCode = code;
+        return {
+          json(payload: unknown) {
+            body = payload;
+            return payload;
+          },
+        };
+      },
+    };
+  };
+
+  // Non-POST rejected with 405
+  const getRes = createRes();
+  const getAllowed = await enforcePostOriginAndRateLimit(
+    { method: 'GET', headers: { origin: 'https://patternforge-gilt.vercel.app' } },
+    getRes,
+    { prefix: 'test-get', maxPerMin: 2 },
+  );
+  assert.equal(getAllowed, false);
+  assert.equal(getRes.statusCode, 405);
+
+  // Unknown Origin rejected with 403
+  const evilRes = createRes();
+  const evilAllowed = await enforcePostOriginAndRateLimit(
+    { method: 'POST', headers: { origin: 'https://evil-site.example' } },
+    evilRes,
+    { prefix: 'test-evil', maxPerMin: 2 },
+  );
+  assert.equal(evilAllowed, false);
+  assert.equal(evilRes.statusCode, 403);
+
+  // Valid Origin allowed up to maxPerMin, then 429
+  for (let i = 0; i < 2; i++) {
+    const okRes = createRes();
+    const ok = await enforcePostOriginAndRateLimit(
+      {
+        method: 'POST',
+        headers: {
+          origin: 'https://patternforge-gilt.vercel.app',
+          'x-forwarded-for': '203.0.113.42',
+        },
+      },
+      okRes,
+      { prefix: 'test-rl', maxPerMin: 2 },
+    );
+    assert.equal(ok, true);
+    assert.equal(okRes.headers['Access-Control-Allow-Origin'], 'https://patternforge-gilt.vercel.app');
+  }
+
+  const limitRes = createRes();
+  const over = await enforcePostOriginAndRateLimit(
+    {
+      method: 'POST',
+      headers: {
+        origin: 'https://patternforge-gilt.vercel.app',
+        'x-forwarded-for': '203.0.113.42',
+      },
+    },
+    limitRes,
+    { prefix: 'test-rl', maxPerMin: 2 },
+  );
+  assert.equal(over, false);
+  assert.equal(limitRes.statusCode, 429);
 });
