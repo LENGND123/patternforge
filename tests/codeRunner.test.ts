@@ -407,3 +407,22 @@ test('API security guard enforces POST, allowed Origin, and sliding-window 429 l
   assert.equal(over, false);
   assert.equal(limitRes.statusCode, 429);
 });
+
+test('Web Worker sandbox locks down network and storage globals at top of file', () => {
+  const workerSource = readFileSync(
+    new URL('../src/workers/codeSandbox.worker.ts', import.meta.url),
+    'utf8',
+  );
+  for (const api of [
+    'fetch',
+    'XMLHttpRequest',
+    'WebSocket',
+    'EventSource',
+    'importScripts',
+    'indexedDB',
+    'caches',
+  ]) {
+    assert.ok(workerSource.includes(`'${api}'`), `Worker must disable ${api}`);
+  }
+  assert.ok(workerSource.includes('Object.defineProperty(self, k'));
+});

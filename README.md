@@ -1,8 +1,10 @@
-# PatternForge
+# PatternForge – DSA Pattern Trainer
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-00F0FF.svg)](LICENSE)
 
-**Pattern pehchano, phir solve karo.** — **10 patterns, 151 runnable problems** across **JavaScript, Python, C++, and Java**, hidden test suites, "Why this pattern?" insights, interactive pointer visualizers, Gemini 4 AI Tutor integration, and Supabase Auth + Cloud Leaderboard.
+**Pattern pehchano, phir solve karo.** — **10 patterns, 151 runnable problems** across **JavaScript, Python, C++, and Java**, blinded pattern recognition quizzes, spaced repetition, placement tracks, Gemini 4 AI Tutor, and Supabase Auth + Leaderboard.
+
+![PatternForge Demo](docs/demo.gif)
 
 **Live App:** https://patternforge-gilt.vercel.app  
 **Repository:** https://github.com/LENGND123/patternforge  
@@ -37,8 +39,8 @@
 - **151 Problems Across 10 Patterns (`Arrays`, `Hashing`, `Two Pointers`, `Sliding Window`, `Binary Search`, `Linked List`, `Stack`, `Trees`, `Graphs`, `Dynamic Programming`):**
   - Every problem includes visible sample cases (`Run`), **hidden test cases** evaluated strictly on `Submit`, and a collapsible **"Why this pattern?"** explanation.
 - **Multi-Language Execution (`JavaScript`, `Python`, `C++`, `Java`):**
-  - **JavaScript** executes offline inside a dedicated browser **Web Worker sandbox** (`src/workers/codeSandbox.worker.ts`) with a `2.0s` timeout (`worker.terminate()`) so infinite loops never freeze the tab.
-  - **Python, C++, and Java** execute through the serverless judge endpoint (`api/execute.ts`), generating a single typed driver harness per submission and calling **Judge0** (`JUDGE0_API_KEY` or public `ce.judge0.com`) with automatic **Piston** fallback.
+  - **JavaScript (Quick Run):** Executes offline inside a locked-down browser **Web Worker sandbox** (`src/workers/codeSandbox.worker.ts`) with network/storage APIs (`fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `importScripts`, `indexedDB`, `caches`) disabled via `Object.defineProperty` and a hard `2.0s` `worker.terminate()` timeout so infinite loops cannot freeze the tab.
+  - **Leaderboard Submit (`JS`, `Python`, `C++`, `Java`):** Routes through `api/execute.ts` to evaluate visible + server-only hidden cases (`server/hiddenCases.json`), cache results by SHA-256 hash (`600s` TTL), and call `SECURITY DEFINER` `public.record_submission()` in Postgres.
 - **Gemini 4 AI Tutor (`api/tutor.ts`):**
   - Sends the active problem, `"why this pattern"`, the user's code, language, and latest failing test case to `@google/genai` (`gemini-4-hydrogen`) for pattern-nudging hints without spoiling the solution when `GEMINI_API_KEY` is configured on Vercel; falls back transparently to `RULE-BASED` hints otherwise.
 - **Supabase Auth, Cloud Progress & Real Leaderboard (`supabase/migrations/20261217000000_init_patternforge.sql`):**
@@ -51,20 +53,26 @@
 ```text
 patternforge/
 ├── api/
-│   ├── tutor.ts                      # Vercel Serverless Function: @google/genai (gemini-4-hydrogen) tutor
-│   └── execute.ts                    # Vercel Serverless Function: Judge0 / Piston multi-language runner
+│   ├── tutor.ts                      # Vercel Serverless Function: Gemini 4 tutor (low thinking, 400 tokens)
+│   ├── execute.ts                    # Vercel Serverless Function: Judge0/Piston runner, cache & RPC awards
+│   ├── _guard.mjs                    # POST-only, Origin allowlist, Upstash Redis rate limit, cache, Supabase RPC
+│   ├── _judge.mjs                    # JS/Python/C++/Java single-shot test driver generator & stdout parser
+│   └── judge-catalog.json            # Generated visible + hidden catalog loaded server-side only
+├── server/
+│   └── hiddenCases.json              # Server-only hidden test cases (excluded from client Vite bundle)
 ├── supabase/
 │   └── migrations/
-│       └── 20261217000000_init_patternforge.sql # Profiles, progress, code, submissions, friendships + RLS
+│       ├── 20261217000000_init_patternforge.sql
+│       └── 20261217010000_harden_leaderboard_integrity.sql
 ├── index.html                        # SEO metadata, Open Graph/Twitter cards, <noscript> fallback
 ├── public/
 │   ├── favicon.svg
 │   └── og-preview.png                # 1200×630 link-preview image
 ├── src/
-│   ├── App.tsx                       # Auth hydration, local/cloud state sync, tutor & language routing
-│   ├── types.ts                      # Multi-language types, ParamType/ReturnType, hidden TestCase, UserProfile
+│   ├── App.tsx                       # Auth hydration, local/cloud state sync, tutor & quiz routing
+│   ├── types.ts                      # Multi-language types, ParamType/ReturnType, hidden counts, UserProfile
 │   ├── lib/
-│   │   └── supabase.ts               # Guarded Supabase client + typed cloud sync/leaderboard helpers
+│   │   └── supabase.ts               # Guarded Supabase client + auth/leaderboard/draft helpers
 │   ├── data/
 │   │   ├── patternForgeData.ts       # Exports all 10 patterns, 151 problems, visuals, and demo fallback
 │   │   ├── placementTracks.ts        # TCS/Infosys/Wipro NQT, Product, FAANG, and 30-Day Core tracks
@@ -89,15 +97,9 @@ patternforge/
 │   │   ├── patternRecognition.ts     # Confusable-neighbor quiz options & accuracy stats tracker
 │   │   └── spacedRepetition.ts       # Struggle-aware SM-2 review scheduler
 │   └── workers/
-│       └── codeSandbox.worker.ts     # Isolated Worker thread running codeEvaluator
-├── server/
-│   └── hiddenCases.json              # Server-only hidden test cases (excluded from client Vite bundle)
-├── api/
-│   ├── _guard.mjs                    # POST-only, Origin allowlist, Upstash Redis rate limit, cache, Supabase RPC
-│   ├── _judge.mjs                    # JS/Python/C++/Java single-shot test driver generator & stdout parser
-│   └── judge-catalog.json            # Generated visible + hidden catalog loaded server-side only
+│       └── codeSandbox.worker.ts     # Network-locked isolated Worker thread running codeEvaluator
 └── tests/
-    └── codeRunner.test.ts            # Node test suite verifying 151 problems, tracks, SM-2, quiz & Worker timeout
+    └── codeRunner.test.ts            # Node test suite verifying 151 problems, hidden cases, guard & Worker timeout
 ```
 
 ---

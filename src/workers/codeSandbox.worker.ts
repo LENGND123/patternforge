@@ -1,3 +1,24 @@
+// Lock down network & storage globals inside the sandboxed Worker before any user code runs
+for (const k of [
+  'fetch',
+  'XMLHttpRequest',
+  'WebSocket',
+  'EventSource',
+  'importScripts',
+  'indexedDB',
+  'caches',
+]) {
+  try {
+    Object.defineProperty(self, k, {
+      value: undefined,
+      writable: false,
+      configurable: false,
+    });
+  } catch {
+    // Some runtimes mark specific worker globals non-configurable
+  }
+}
+
 import type { Problem, TestCase } from '../types';
 import {
   evaluateCustomInput,

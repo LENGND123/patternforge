@@ -66,3 +66,14 @@ Live (no login needed to practice): https://patternforge-gilt.vercel.app
 GitHub repo: https://github.com/LENGND123/patternforge
 
 Try 1 track or the Pattern Drill and let me know what you'd want added next!
+
+---
+
+## 4. Resume Bullet & README Traction Slot (Update After Week 1 Analytics)
+
+Once PostHog / Plausible tracks your first real users from LinkedIn, `r/developersIndia`, and college groups, replace `[X]` with the verified number:
+
+> **PatternForge – DSA Pattern Trainer** | *React, TypeScript, Web Workers, Judge0, Supabase, Gemini 4* ([Live](https://patternforge-gilt.vercel.app) · [GitHub](https://github.com/LENGND123/patternforge))
+> - Built an interactive DSA pattern trainer across 151 problems and 4 languages (`JS`/`Python`/`C++`/`Java`), adopted by **[X]+ learners** with blinded pre-editor pattern quizzes and SM-2 spaced repetition.
+> - Sandboxed untrusted JS execution inside a network-locked Web Worker (`fetch`/`XHR`/`WebSocket` disabled, `2.0s` `worker.terminate()` infinite-loop guard) and hardened `/api/execute` + Supabase leaderboard integrity via Upstash Redis rate limiting, SHA-256 caching, server-only hidden test cases, and `SECURITY DEFINER` RPC XP awards.
+
