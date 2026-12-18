@@ -1,5 +1,10 @@
 # PatternForge Launch Drafts (LinkedIn, r/developersIndia & College Groups)
 
+### 1-Click Share Links
+- [Open LinkedIn Share Dialog](https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fpatternforge-gilt.vercel.app)
+- [Open r/developersIndia Submit](https://www.reddit.com/r/developersIndia/submit?title=I%20built%20PatternForge%3A%20an%20open-source%20DSA%20trainer%20with%20a%20%22Guess%20the%20Pattern%22%20gate%2C%20Web%20Worker%20sandbox%2C%20and%20EN%2FHinglish%20toggle)
+- [Open WhatsApp Group Share](https://wa.me/?text=Hey%20everyone!%20Sharing%20PatternForge%20%E2%80%94%20a%20free%20open-source%20DSA%20pattern%20trainer%20with%20151%20problems%20(JS%2FPython%2FC%2B%2B%2FJava)%2C%20TCS%2FProduct%20tracks%2C%20and%20EN%2FHinglish%20toggle%3A%20https%3A%2F%2Fpatternforge-gilt.vercel.app)
+
 ---
 
 ## 1. LinkedIn Post + Carousel/Blog Hook

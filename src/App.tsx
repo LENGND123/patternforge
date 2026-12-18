@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AuthModal } from './components/AuthModal';
+import { FunnelModal } from './components/FunnelModal';
 import { Navbar } from './components/Navbar';
 import { PatternRecognitionGate } from './components/PatternRecognitionGate';
 import {
@@ -32,6 +33,7 @@ import { initAnalytics, trackEvent } from './utils/analytics';
 import {
   applyPatternGuess,
   createEmptyAccuracyStats,
+  getAccuracyPercentage,
 } from './utils/patternRecognition';
 import {
   createInitialReviews,
@@ -241,6 +243,9 @@ export function App() {
   const [tutorMode, setTutorMode] = useState<'gemini' | 'rule-based'>('rule-based');
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [funnelModalOpen, setFunnelModalOpen] = useState(
+    () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('funnel') === '1',
+  );
 
   const hydrateFromCloud = useCallback(async () => {
     if (!supabase || !isSupabaseConfigured) return;
@@ -883,13 +888,22 @@ export function App() {
                 Good First Issues
               </a>
             </div>
-            <button
-              type="button"
-              onClick={() => void handleShareProgress()}
-              className="cursor-pointer rounded-full border border-[#FFFFFF1A] bg-[#FFFFFF08] px-3 py-1 text-[11px] text-[#F2F2FA] transition-colors hover:border-[#00F0FF66] hover:text-[#00F0FF]"
-            >
-              {shareCopied ? 'Copied invite + stats!' : 'Share Progress'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setFunnelModalOpen(true)}
+                className="cursor-pointer rounded-full border border-[#FFFFFF1A] bg-[#FFFFFF08] px-3 py-1 text-[11px] text-[#9A9AB5] transition-colors hover:border-[#00F0FF66] hover:text-[#F2F2FA]"
+              >
+                Funnel Stats
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleShareProgress()}
+                className="cursor-pointer rounded-full border border-[#FFFFFF1A] bg-[#FFFFFF08] px-3 py-1 text-[11px] text-[#F2F2FA] transition-colors hover:border-[#00F0FF66] hover:text-[#00F0FF]"
+              >
+                {shareCopied ? 'Copied invite + stats!' : 'Share Progress'}
+              </button>
+            </div>
           </footer>
         )}
       </div>
@@ -900,6 +914,15 @@ export function App() {
         onAuthSuccess={() => {
           void hydrateFromCloud();
         }}
+      />
+
+      <FunnelModal
+        open={funnelModalOpen}
+        onClose={() => setFunnelModalOpen(false)}
+        totalSolved={totalSolved}
+        totalProblems={problems.length}
+        accuracyPct={getAccuracyPercentage(accuracyStats)}
+        quizAttempts={accuracyStats.attempts}
       />
     </div>
   );

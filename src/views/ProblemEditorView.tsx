@@ -126,6 +126,7 @@ export function ProblemEditorView({
   const [failedRuns, setFailedRuns] = useState(0);
   const [solutionLoaded, setSolutionLoaded] = useState(false);
   const [submitBanner, setSubmitBanner] = useState<string | null>(null);
+  const [solveShared, setSolveShared] = useState(false);
   const [judgeProvider, setJudgeProvider] = useState<string | null>(null);
   const [customMode, setCustomMode] = useState(false);
   const [customArgsRaw, setCustomArgsRaw] = useState(() =>
@@ -1030,15 +1031,37 @@ export function ProblemEditorView({
                     >
                       {submitBanner}
                     </span>
-                    {allCasesPassed && !compileError && hasNextProblem && (
-                      <button
-                        type="button"
-                        onClick={onOpenNextProblem}
-                        className="cursor-pointer rounded-full border border-[#00F0FF66] bg-[#00F0FF14] px-3 py-1 font-sans text-[12px] font-semibold text-[#00F0FF] transition-colors hover:bg-[#00F0FF24]"
-                      >
-                        Next problem →
-                      </button>
-                    )}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {allCasesPassed && !compileError && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            trackEvent('share_clicked', { problemId: problem.id, language });
+                            try {
+                              await navigator.clipboard.writeText(
+                                `Just solved "${problem.title}" (${problem.patternName}) in ${LANGUAGE_META[language].label} on PatternForge! Pattern recognition + hidden tests verified: https://patternforge-gilt.vercel.app`,
+                              );
+                              setSolveShared(true);
+                              setTimeout(() => setSolveShared(false), 2000);
+                            } catch {
+                              // ignore clipboard restrictions
+                            }
+                          }}
+                          className="cursor-pointer rounded-full border border-[#FF3DCB66] bg-[#FF3DCB14] px-3 py-1 font-sans text-[12px] font-semibold text-[#FF3DCB] transition-colors hover:bg-[#FF3DCB24]"
+                        >
+                          {solveShared ? 'Copied!' : 'Share Solve'}
+                        </button>
+                      )}
+                      {allCasesPassed && !compileError && hasNextProblem && (
+                        <button
+                          type="button"
+                          onClick={onOpenNextProblem}
+                          className="cursor-pointer rounded-full border border-[#00F0FF66] bg-[#00F0FF14] px-3 py-1 font-sans text-[12px] font-semibold text-[#00F0FF] transition-colors hover:bg-[#00F0FF24]"
+                        >
+                          Next problem →
+                        </button>
+                      )}
+                    </div>
                   </div>
                   {allCasesPassed && !compileError && (
                     <div className="flex flex-wrap items-center gap-2 text-[11px]">
