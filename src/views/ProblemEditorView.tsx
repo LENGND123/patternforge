@@ -148,11 +148,24 @@ export function ProblemEditorView({
   const visibleCases = problem.testCases;
   const hiddenCount = problem.hiddenCaseCount ?? 2;
 
+  const prevLangRef = useRef(language);
   useEffect(() => {
+    if (prevLangRef.current === language) return;
+    prevLangRef.current = language;
     setCode(savedCodeByLang[language] ?? getStarterCodeForLanguage(problem, language));
     setCompileError(null);
     setSubmitBanner(null);
     setSubmitBusy(false);
+    setHiddenOutcome(null);
+    setCaseResults(
+      problem.testCases.map((tc) => ({
+        id: tc.id,
+        status: tc.initialStatus ?? 'idle',
+        actualDisplay: tc.initialStatus === 'pass' ? tc.expectedDisplay : '—',
+        logs: [],
+        runtimeMs: 0,
+      })),
+    );
   }, [language, problem, savedCodeByLang]);
 
   useEffect(() => {
