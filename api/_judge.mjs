@@ -368,8 +368,8 @@ public class Main {
         for (int i = 0; i < list.size(); i++) {
             if (i > 0) sb.append(",");
             Object item = list.get(i);
-            if (item instanceof String s) sb.append(__pfEsc(s));
-            else if (item instanceof List<?> nested) sb.append(__pfJson(nested));
+            if (item instanceof String) sb.append(__pfEsc((String) item));
+            else if (item instanceof List<?>) sb.append(__pfJson((List<?>) item));
             else sb.append(String.valueOf(item));
         }
         return sb.append("]").toString();

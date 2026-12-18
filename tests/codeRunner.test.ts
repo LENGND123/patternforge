@@ -216,6 +216,9 @@ test('judgeHarness generates JS/Python/C++/Java drivers for all 151 problems and
       );
       assert.ok(src.includes(problem.fnName), `Judge driver for ${problem.id} (${lang}) missing fnName`);
       assert.ok(src.includes('__PF_CASE__'), `Judge driver for ${problem.id} (${lang}) missing marker`);
+      if (lang === 'java') {
+        assert.equal(src.includes('instanceof String s'), false, 'Java driver must stay Java 13 compatible');
+      }
     }
   }
 

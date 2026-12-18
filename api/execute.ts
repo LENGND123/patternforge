@@ -216,6 +216,7 @@ function buildCacheKey(params: {
   return createHash('sha256')
     .update(
       JSON.stringify([
+        'v2',
         params.problemId,
         params.language,
         params.code,
