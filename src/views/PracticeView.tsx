@@ -354,9 +354,9 @@ export function PracticeView({
       </div>
 
       {/* Problem List */}
-      <div className="flex flex-col rounded-[20px] border border-[#FFFFFF17] bg-[#FFFFFF0A] px-[22px] py-1.5">
-        <div className="flex items-center gap-4 py-3 font-mono text-[11px] leading-[14px] tracking-[0.1em] text-[#9A9AB5]">
-          <div className="w-6 shrink-0" />
+      <div className="flex flex-col rounded-[20px] border border-[#FFFFFF17] bg-[#FFFFFF0A] px-4 py-1.5 sm:px-[22px]">
+        <div className="flex items-center gap-2.5 py-3 font-mono text-[11px] leading-[14px] tracking-[0.1em] text-[#9A9AB5] sm:gap-4">
+          <div className="w-5 shrink-0 sm:w-6" />
           <button
             type="button"
             onClick={() => toggleSort('title')}
@@ -374,18 +374,18 @@ export function PracticeView({
           <button
             type="button"
             onClick={() => toggleSort('difficulty')}
-            className="w-[40px] shrink-0 cursor-pointer text-right transition-colors hover:text-[#F2F2FA]"
+            className="w-[34px] shrink-0 cursor-pointer text-right transition-colors hover:text-[#F2F2FA] sm:w-[40px]"
           >
             LVL{sortIndicator('difficulty')}
           </button>
           <button
             type="button"
             onClick={() => toggleSort('acceptance')}
-            className="w-[70px] shrink-0 cursor-pointer text-right transition-colors hover:text-[#F2F2FA]"
+            className="hidden w-[70px] shrink-0 cursor-pointer text-right transition-colors hover:text-[#F2F2FA] sm:block"
           >
             ACC.{sortIndicator('acceptance')}
           </button>
-          <div className="w-[70px] shrink-0 text-right text-[10px] text-[#9A9AB5]/70">
+          <div className="w-[54px] shrink-0 text-right text-[10px] text-[#9A9AB5]/70 sm:w-[70px]">
             {sorted.length}/{visibleProblems.length}
           </div>
         </div>
@@ -410,9 +410,9 @@ export function PracticeView({
                 key={prob.id}
                 type="button"
                 onClick={() => onOpenProblem(prob.id)}
-                className="flex cursor-pointer items-center gap-4 border-t border-[#FFFFFF17] py-[13px] text-left transition-colors hover:bg-[#FFFFFF06]"
+                className="flex cursor-pointer items-center gap-2.5 border-t border-[#FFFFFF17] py-[13px] text-left transition-colors hover:bg-[#FFFFFF06] sm:gap-4"
               >
-                <div className="flex w-6 shrink-0 items-center">
+                <div className="flex w-5 shrink-0 items-center sm:w-6">
                   {isSolved ? (
                     <div className="h-[18px] w-[18px] shrink-0 rounded-full bg-[#00F0FF]" />
                   ) : isResume ? (
@@ -423,7 +423,7 @@ export function PracticeView({
                 </div>
 
                 <div
-                  className={`min-w-0 flex-1 truncate text-[15px] leading-[18px] ${
+                  className={`min-w-0 flex-1 truncate text-[14px] leading-[18px] sm:text-[15px] ${
                     isSolved ? 'text-[#9A9AB5]' : 'text-[#F2F2FA]'
                   }`}
                 >
@@ -439,13 +439,13 @@ export function PracticeView({
                 </div>
 
                 <div
-                  className={`w-[40px] shrink-0 text-right font-mono text-[12px] font-bold leading-4 ${diffColor}`}
+                  className={`w-[34px] shrink-0 text-right font-mono text-[12px] font-bold leading-4 sm:w-[40px] ${diffColor}`}
                 >
                   {prob.difficulty}
                 </div>
 
                 <div
-                  className={`w-[70px] shrink-0 text-right font-mono text-[13px] leading-4 ${
+                  className={`hidden w-[70px] shrink-0 text-right font-mono text-[13px] leading-4 sm:block ${
                     isSolved ? 'text-[#9A9AB5]' : 'text-[#F2F2FA]'
                   }`}
                 >
@@ -453,7 +453,7 @@ export function PracticeView({
                 </div>
 
                 <div
-                  className={`w-[70px] shrink-0 text-right font-mono text-[12px] leading-4 ${
+                  className={`w-[54px] shrink-0 text-right font-mono text-[12px] leading-4 sm:w-[70px] ${
                     isSolved
                       ? 'text-[#9A9AB5]'
                       : isResume

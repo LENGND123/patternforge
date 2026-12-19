@@ -653,8 +653,8 @@ export function ProblemEditorView({
   return (
     <div className="relative z-10 flex min-h-0 w-full flex-1 flex-col gap-5">
       {/* Top Bar */}
-      <header className="flex min-h-10 w-full shrink-0 flex-wrap items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-[14px]">
+      <header className="flex min-h-10 w-full shrink-0 flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <div className="flex w-full min-w-0 items-center gap-3 sm:w-auto sm:flex-1 sm:gap-[14px]">
           <button
             type="button"
             onClick={onBackToMap}
@@ -668,18 +668,18 @@ export function ProblemEditorView({
           >
             {problem.patternName}
           </button>
-          <span className="text-[14px] leading-[18px] text-[#9A9AB5]">/</span>
-          <span className="truncate text-[14px] font-semibold leading-[18px] text-[#F2F2FA]">
+          <span className="shrink-0 text-[14px] leading-[18px] text-[#9A9AB5]">/</span>
+          <span className="min-w-0 truncate text-[14px] font-semibold leading-[18px] text-[#F2F2FA]">
             {problem.title}
           </span>
         </div>
 
-        <div className="flex shrink-0 items-center gap-[10px]">
+        <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:gap-[10px]">
           <button
             type="button"
             onClick={onToggleExplanationLang}
             title="Toggle English / Hinglish explanations"
-            className={`cursor-pointer whitespace-nowrap rounded-full border px-3 py-2 font-mono text-[12px] font-semibold leading-4 transition-colors ${
+            className={`cursor-pointer whitespace-nowrap rounded-full border px-2.5 py-1.5 font-mono text-[11px] font-semibold leading-4 transition-colors sm:px-3 sm:py-2 sm:text-[12px] ${
               explanationLang === 'hinglish'
                 ? 'border-[#FF3DCB80] bg-[#FF3DCB1F] text-[#FF3DCB]'
                 : 'border-[#FFFFFF24] bg-[#FFFFFF0A] text-[#9A9AB5] hover:text-[#F2F2FA]'
@@ -687,13 +687,13 @@ export function ProblemEditorView({
           >
             {explanationLang === 'hinglish' ? 'HINGLISH' : 'EN'}
           </button>
-          <div className="shrink-0 whitespace-nowrap rounded-full border border-[#FFB02066] px-[14px] py-2">
-            <span className="font-mono text-[13px] font-semibold leading-4 text-[#FFB020]">
+          <div className="shrink-0 whitespace-nowrap rounded-full border border-[#FFB02066] px-2.5 py-1.5 sm:px-[14px] sm:py-2">
+            <span className="font-mono text-[12px] font-semibold leading-4 text-[#FFB020] sm:text-[13px]">
               {streakDays} day streak
             </span>
           </div>
-          <div className="shrink-0 whitespace-nowrap rounded-full border border-[#00F0FF66] px-[14px] py-2">
-            <span className="font-mono text-[13px] font-semibold leading-4 text-[#00F0FF]">
+          <div className="shrink-0 whitespace-nowrap rounded-full border border-[#00F0FF66] px-2.5 py-1.5 sm:px-[14px] sm:py-2">
+            <span className="font-mono text-[12px] font-semibold leading-4 text-[#00F0FF] sm:text-[13px]">
               Lv {level} · {xp.toLocaleString('en-US')} XP
             </span>
           </div>

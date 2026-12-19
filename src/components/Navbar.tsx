@@ -75,12 +75,12 @@ export function Navbar({
         })}
       </nav>
 
-      <div className="relative order-2 flex shrink-0 items-center gap-[10px] lg:order-3">
+      <div className="relative order-2 flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto lg:order-3">
         <button
           type="button"
           onClick={onToggleExplanationLang}
           title="Toggle English / Hinglish explanations across guides, hints, and AI tutor"
-          className={`shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-3 py-2 font-mono text-[12px] font-semibold leading-4 transition-colors ${
+          className={`shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-2.5 py-1.5 font-mono text-[11px] font-semibold leading-4 transition-colors sm:px-3 sm:py-2 sm:text-[12px] ${
             explanationLang === 'hinglish'
               ? 'border-[#FF3DCB80] bg-[#FF3DCB1F] text-[#FF3DCB]'
               : 'border-[#FFFFFF24] bg-[#FFFFFF0A] text-[#9A9AB5] hover:text-[#F2F2FA]'
@@ -88,8 +88,8 @@ export function Navbar({
         >
           {explanationLang === 'hinglish' ? 'HINGLISH' : 'EN'}
         </button>
-        <div className="shrink-0 whitespace-nowrap rounded-full border border-[#FFB02066] px-[14px] py-2">
-          <span className="font-mono text-[13px] font-semibold leading-4 text-[#FFB020]">
+        <div className="shrink-0 whitespace-nowrap rounded-full border border-[#FFB02066] px-2.5 py-1.5 sm:px-[14px] sm:py-2">
+          <span className="font-mono text-[12px] font-semibold leading-4 text-[#FFB020] sm:text-[13px]">
             {streakDays} day streak
           </span>
         </div>
@@ -97,9 +97,9 @@ export function Navbar({
           type="button"
           onClick={() => setMenuOpen((prev) => !prev)}
           title="View level progress"
-          className="shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-[#00F0FF66] px-[14px] py-2 transition-colors hover:bg-[#00F0FF14]"
+          className="shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-[#00F0FF66] px-2.5 py-1.5 transition-colors hover:bg-[#00F0FF14] sm:px-[14px] sm:py-2"
         >
-          <span className="font-mono text-[13px] font-semibold leading-4 text-[#00F0FF]">
+          <span className="font-mono text-[12px] font-semibold leading-4 text-[#00F0FF] sm:text-[13px]">
             Lv {level} · {xp.toLocaleString('en-US')} XP
           </span>
         </button>
@@ -108,7 +108,7 @@ export function Navbar({
           <button
             type="button"
             onClick={() => setMenuOpen((prev) => !prev)}
-            className="flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-[#38E58D55] bg-[#38E58D14] px-3.5 py-2 font-mono text-[12px] font-semibold text-[#38E58D]"
+            className="flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border border-[#38E58D55] bg-[#38E58D14] px-3 py-1.5 font-mono text-[12px] font-semibold text-[#38E58D] sm:px-3.5 sm:py-2"
           >
             @{userProfile.username}
           </button>
@@ -116,7 +116,7 @@ export function Navbar({
           <button
             type="button"
             onClick={onOpenAuth}
-            className="shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-[#FFFFFF24] bg-[#FFFFFF0A] px-3.5 py-2 font-sans text-[13px] font-semibold text-[#F2F2FA] transition-colors hover:border-[#00F0FF66] hover:text-[#00F0FF]"
+            className="shrink-0 cursor-pointer whitespace-nowrap rounded-full border border-[#FFFFFF24] bg-[#FFFFFF0A] px-3 py-1.5 font-sans text-[12px] font-semibold text-[#F2F2FA] transition-colors hover:border-[#00F0FF66] hover:text-[#00F0FF] sm:px-3.5 sm:py-2 sm:text-[13px]"
           >
             Sign in
           </button>
