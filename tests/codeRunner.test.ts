@@ -429,3 +429,9 @@ test('Web Worker sandbox locks down network and storage globals at top of file',
   }
   assert.ok(workerSource.includes('Object.defineProperty(self, k'));
 });
+
+test('Judge0 client uses base64_encoded=true to preserve non-UTF8 compiler errors', () => {
+  const executeSource = readFileSync(new URL('../api/execute.ts', import.meta.url), 'utf8');
+  assert.ok(executeSource.includes('base64_encoded=true&wait=true'));
+  assert.ok(executeSource.includes("Buffer.from(sourceCode, 'utf8').toString('base64')"));
+});

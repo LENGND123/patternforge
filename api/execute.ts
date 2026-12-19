@@ -73,6 +73,11 @@ interface RawExecOutcome {
   statusDescription?: string;
 }
 
+function decodeBase64Utf8(value?: string | null): string {
+  if (!value) return '';
+  return Buffer.from(value, 'base64').toString('utf8');
+}
+
 async function runViaJudge0(
   sourceCode: string,
   language: JudgeLanguage,
@@ -94,12 +99,13 @@ async function runViaJudge0(
   const timer = setTimeout(() => controller.abort(), 14_000);
   try {
     const start = Date.now();
-    const response = await fetch(`${baseUrl}/submissions?base64_encoded=false&wait=true`, {
+    // base64_encoded=true avoids Judge0 HTTP 400 when compiler errors contain non-UTF8 / ANSI bytes
+    const response = await fetch(`${baseUrl}/submissions?base64_encoded=true&wait=true`, {
       method: 'POST',
       headers,
       body: JSON.stringify({
         language_id: JUDGE0_LANG_IDS[language],
-        source_code: sourceCode,
+        source_code: Buffer.from(sourceCode, 'utf8').toString('base64'),
         cpu_time_limit: 3,
         wall_time_limit: 8,
       }),
@@ -121,9 +127,9 @@ async function runViaJudge0(
     return {
       ok: !compileError && !timedOut && statusId === 3,
       provider: rapidKey ? 'judge0-rapidapi' : 'judge0-ce',
-      stdout: data.stdout ?? '',
-      stderr: data.stderr ?? '',
-      compileOutput: data.compile_output ?? '',
+      stdout: decodeBase64Utf8(data.stdout),
+      stderr: decodeBase64Utf8(data.stderr),
+      compileOutput: decodeBase64Utf8(data.compile_output),
       timedOut,
       runtimeMs: data.time ? Math.round(Number(data.time) * 1000) : Date.now() - start,
       statusDescription: data.status?.description,
