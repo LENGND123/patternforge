@@ -13,6 +13,7 @@ export const ARRAYS_PROBLEMS: Problem[] = [
     tags: ['arrays', 'kadane'],
     description: 'Given an integer array nums, find the contiguous subarray with the largest sum and return its sum.',
     whyPattern: 'Kadane linear scan drops negative running prefixes in O(1) space instead of checking O(n²) subarrays.',
+    whyPatternHi: 'Running sum negative ho jaaye to use reset karo. Aise har subarray dobara check kiye bina ek pass mein maximum sum milta hai.',
     examples: [
       'Input: nums = [-2,1,-3,4,-1,2,1,-5,4] Output: 6',
       'Input: nums = [1] Output: 1',
@@ -61,6 +62,7 @@ return best`,
     tags: ['arrays', 'prefix-product'],
     description: 'Return an array answer where answer[i] equals the product of all elements of nums except nums[i], without using division.',
     whyPattern: 'Prefix and suffix accumulation passes compute left and right products in O(n) without division.',
+    whyPatternHi: 'Har index ke left aur right ka product alag passes mein nikalo. Dono ko multiply karke division ke bina answer milta hai.',
     examples: [
       'Input: nums = [1,2,3,4] Output: [24,12,8,6]',
       'Input: nums = [-1,1,0,-3,3] Output: [0,0,9,0,0]',
