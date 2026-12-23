@@ -49,6 +49,7 @@ export interface Problem {
   tags: string[];
   description: string;
   whyPattern: string;
+  whyPatternHi?: string;
   examples: { title: string; text: string }[];
   hints: string[];
   pseudocode: string;
