@@ -40,7 +40,7 @@ export function toHinglishInsight(englishText: string, patternId: string): strin
 
 export function getWhyPatternText(problem: Problem, lang: ExplanationLang): string {
   if (lang === 'en') return problem.whyPattern;
-  return toHinglishInsight(problem.whyPattern, problem.patternId);
+  return problem.whyPatternHi?.trim() || toHinglishInsight(problem.whyPattern, problem.patternId);
 }
 
 export function getHintText(hint: string, lang: ExplanationLang): string {
