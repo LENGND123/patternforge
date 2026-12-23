@@ -33,6 +33,7 @@ export interface CompactProblemSpec {
   tags: string[];
   description: string;
   whyPattern: string;
+  whyPatternHi?: string;
   examples: [string, string];
   hints: [string, string];
   pseudocode: string;
@@ -61,6 +62,7 @@ export function buildProblem(spec: CompactProblemSpec): Problem {
     tags: spec.tags,
     description: spec.description,
     whyPattern: spec.whyPattern,
+    whyPatternHi: spec.whyPatternHi,
     examples: [
       { title: 'EXAMPLE 1', text: spec.examples[0] },
       { title: 'EXAMPLE 2', text: spec.examples[1] },
